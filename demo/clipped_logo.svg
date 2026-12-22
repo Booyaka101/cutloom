@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 200 200">
+  <defs>
+    <style>
+      .cls-1 { fill: #1d4ed8; }
+      .cls-2 { fill: #f59e0b; }
+    </style>
+    <linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#dc2626"/>
+      <stop offset="100%" stop-color="#991b1b"/>
+    </linearGradient>
+    <linearGradient id="g1" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#059669"/>
+      <stop offset="100%" stop-color="#047857"/>
+    </linearGradient>
+    <clipPath id="halfClip">
+      <rect x="0" y="0" width="100" height="200"/>
+    </clipPath>
+    <polygon id="starShape" points="0.0,-26.0 6.5,-8.9 24.7,-8.0 10.5,3.4 15.3,21.0 0.0,11.0 -15.3,21.0 -10.5,3.4 -24.7,-8.0 -6.5,-8.9"/>
+  </defs>
+  <rect x="14" y="14" width="172" height="172" rx="18" class="cls-1"/>
+  <g clip-path="url(#halfClip)">
+    <circle cx="100" cy="100" r="68" fill="url(#g1)"/>
+  </g>
+  <use href="#starShape" x="132" y="76" class="cls-2"/>
+  <text x="100" y="156" font-family="Arial, sans-serif" font-size="38" font-weight="bold" text-anchor="middle" fill="#f8fafc">CUT</text>
+  <!-- 1 stray confetti speck (0.9mm at 80mm width -> 2.25px) -->
+  <rect x="26" y="28" width="2.2" height="2.2" fill="#f59e0b"/>
+  <!-- 1 intentional 1.0mm i-dot (2.5px at 80mm width) -->
+  <circle cx="170" cy="34" r="1.25" fill="#f8fafc"/>
+</svg>

@@ -1,0 +1,143 @@
+{
+  "dimensions_mm": {
+    "width": 100.0,
+    "height": 50.0
+  },
+  "mode": "punch-through",
+  "layer_count": 5,
+  "layers": [
+    {
+      "id": "layer-01-1d4ed8",
+      "name": "#1D4ED8",
+      "color_hex": "#1d4ed8",
+      "polygon_count": 2,
+      "area_mm2": 2240.75,
+      "node_count": 824,
+      "exported_node_count": 628,
+      "bbox_mm": [
+        3.9167,
+        3.9167,
+        95.9167,
+        45.9167
+      ],
+      "is_backing": false
+    },
+    {
+      "id": "layer-02-fdfefe",
+      "name": "#FDFEFE",
+      "color_hex": "#fdfefe",
+      "polygon_count": 3,
+      "area_mm2": 1731.9468,
+      "node_count": 508,
+      "exported_node_count": 482,
+      "bbox_mm": [
+        0.0,
+        0.0,
+        99.9167,
+        49.9167
+      ],
+      "is_backing": false
+    },
+    {
+      "id": "layer-03-f59e0b",
+      "name": "#F59E0B",
+      "color_hex": "#f59e0b",
+      "polygon_count": 1,
+      "area_mm2": 456.375,
+      "node_count": 351,
+      "exported_node_count": 299,
+      "bbox_mm": [
+        13.25,
+        11.5833,
+        39.9167,
+        38.25
+      ],
+      "is_backing": false
+    },
+    {
+      "id": "layer-04-dc2626",
+      "name": "#DC2626",
+      "color_hex": "#dc2626",
+      "polygon_count": 1,
+      "area_mm2": 411.9861,
+      "node_count": 24,
+      "exported_node_count": 24,
+      "bbox_mm": [
+        44.9167,
+        15.75,
+        86.5833,
+        25.75
+      ],
+      "is_backing": false
+    },
+    {
+      "id": "layer-05-10b981",
+      "name": "#10B981",
+      "color_hex": "#10b981",
+      "polygon_count": 1,
+      "area_mm2": 145.5417,
+      "node_count": 124,
+      "exported_node_count": 120,
+      "bbox_mm": [
+        55.0833,
+        28.25,
+        76.4167,
+        41.5833
+      ],
+      "is_backing": false
+    }
+  ],
+  "overlap_area_mm2": 0.0,
+  "sliver_count": 0,
+  "slivers": [],
+  "node_count": 1831,
+  "raw_node_count": 1831,
+  "exported_node_count": 1553,
+  "score_path_count": 0,
+  "palette_name": null,
+  "palette_matches": {},
+  "registration_marks": false,
+  "weeding_box": false,
+  "text_elements_skipped": 0,
+  "mirror_x": false,
+  "rotate_deg": 0,
+  "backing_layer_id": null,
+  "warnings": [],
+  "sanitize": {
+    "duplicate_ids_fixed": 0,
+    "clip_paths_removed": 0,
+    "strokes_expanded": 0,
+    "primitives_converted": 0,
+    "xml_repaired": false,
+    "alpha_bg_dropped": false,
+    "clip_paths_applied": 0,
+    "text_elements_outlined": 0,
+    "filters_removed": 0,
+    "patterns_flattened": 0,
+    "embedded_images_found": 0,
+    "warnings": []
+  },
+  "ssim": 0.94075,
+  "validation": {
+    "valid": true,
+    "svg_ok": true,
+    "dxf_ok": true,
+    "errors": [],
+    "svg": {
+      "has_xmlns": true,
+      "has_neg_zero": false,
+      "has_sci_notation": false,
+      "forbidden_tags": [],
+      "empty_groups": 0,
+      "has_class_attr": false
+    },
+    "dxf": {
+      "dxf_version": "AC1024",
+      "insunits": 4,
+      "audit_errors": 0,
+      "layer_count": 5,
+      "distinct_aci": 5,
+      "missing_true_color": []
+    }
+  }
+}

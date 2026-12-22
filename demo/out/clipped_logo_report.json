@@ -1,0 +1,198 @@
+{
+  "dimensions_mm": {
+    "width": 80.0,
+    "height": 80.0
+  },
+  "mode": "punch-through",
+  "layer_count": 4,
+  "layers": [
+    {
+      "id": "layer-01-0047ba",
+      "name": "Brilliant Blue (086)",
+      "color_hex": "#0047ba",
+      "polygon_count": 1,
+      "area_mm2": 3327.1767,
+      "node_count": 550,
+      "exported_node_count": 58,
+      "bbox_mm": [
+        5.6,
+        5.6,
+        74.4,
+        74.4
+      ],
+      "is_backing": false
+    },
+    {
+      "id": "layer-02-c51e25",
+      "name": "Red (031)",
+      "color_hex": "#c51e25",
+      "polygon_count": 1,
+      "area_mm2": 1089.1993,
+      "node_count": 533,
+      "exported_node_count": 30,
+      "bbox_mm": [
+        12.8,
+        12.8016,
+        40.0,
+        67.1984
+      ],
+      "is_backing": false
+    },
+    {
+      "id": "layer-03-f6a800",
+      "name": "Golden Yellow (020)",
+      "color_hex": "#f6a800",
+      "polygon_count": 2,
+      "area_mm2": 135.4288,
+      "node_count": 14,
+      "exported_node_count": 14,
+      "bbox_mm": [
+        10.4,
+        11.2,
+        62.68,
+        38.8
+      ],
+      "is_backing": false
+    },
+    {
+      "id": "layer-04-f7f7f5",
+      "name": "White (010)",
+      "color_hex": "#f7f7f5",
+      "polygon_count": 4,
+      "area_mm2": 137.119,
+      "node_count": 515,
+      "exported_node_count": 38,
+      "bbox_mm": [
+        25.1006,
+        13.1,
+        68.5,
+        62.5855
+      ],
+      "is_backing": false
+    }
+  ],
+  "overlap_area_mm2": 0.0,
+  "sliver_count": 2,
+  "slivers": [
+    {
+      "id": "slv-f6a800-6d3e1d62",
+      "layer_id": "layer-03-f6a800",
+      "polygon_index": 0,
+      "area_mm2": 0.7744,
+      "min_dim_mm": 0.88,
+      "bbox_mm": [
+        10.4,
+        11.2,
+        11.28,
+        12.08
+      ],
+      "center_mm": [
+        10.84,
+        11.64
+      ]
+    },
+    {
+      "id": "slv-f7f7f5-5bd72d17",
+      "layer_id": "layer-04-f7f7f5",
+      "polygon_index": 0,
+      "area_mm2": 0.7765,
+      "min_dim_mm": 0.9914,
+      "bbox_mm": [
+        67.5,
+        13.1,
+        68.5,
+        14.1
+      ],
+      "center_mm": [
+        68.0,
+        13.6
+      ]
+    }
+  ],
+  "node_count": 1612,
+  "raw_node_count": 1612,
+  "exported_node_count": 140,
+  "score_path_count": 0,
+  "palette_name": "oracal-651",
+  "palette_matches": {
+    "layer-01-0047ba": {
+      "code": "086",
+      "name": "Brilliant Blue",
+      "hex": "#0047ba",
+      "palette": "oracal-651",
+      "palette_name": "Oracal 651 Vinyl",
+      "source_hex": "#1d4ed8",
+      "delta_e": 4.82
+    },
+    "layer-02-c51e25": {
+      "code": "031",
+      "name": "Red",
+      "hex": "#c51e25",
+      "palette": "oracal-651",
+      "palette_name": "Oracal 651 Vinyl",
+      "source_hex": "#ba2020",
+      "delta_e": 2.31
+    },
+    "layer-03-f6a800": {
+      "code": "020",
+      "name": "Golden Yellow",
+      "hex": "#f6a800",
+      "palette": "oracal-651",
+      "palette_name": "Oracal 651 Vinyl",
+      "source_hex": "#f59e0b",
+      "delta_e": 3.75
+    },
+    "layer-04-f7f7f5": {
+      "code": "010",
+      "name": "White",
+      "hex": "#f7f7f5",
+      "palette": "oracal-651",
+      "palette_name": "Oracal 651 Vinyl",
+      "source_hex": "#f8fafc",
+      "delta_e": 2.19
+    }
+  },
+  "registration_marks": false,
+  "weeding_box": false,
+  "text_elements_skipped": 0,
+  "mirror_x": false,
+  "rotate_deg": 0,
+  "backing_layer_id": null,
+  "warnings": [],
+  "sanitize": {
+    "duplicate_ids_fixed": 1,
+    "clip_paths_removed": 1,
+    "strokes_expanded": 0,
+    "primitives_converted": 5,
+    "xml_repaired": false,
+    "alpha_bg_dropped": false,
+    "clip_paths_applied": 1,
+    "text_elements_outlined": 1,
+    "filters_removed": 0,
+    "patterns_flattened": 0,
+    "embedded_images_found": 0,
+    "warnings": []
+  },
+  "validation": {
+    "valid": true,
+    "svg_ok": true,
+    "dxf_ok": true,
+    "errors": [],
+    "svg": {
+      "has_xmlns": true,
+      "has_neg_zero": false,
+      "has_sci_notation": false,
+      "forbidden_tags": [],
+      "empty_groups": 0,
+      "has_class_attr": false
+    },
+    "dxf": {
+      "dxf_version": "AC1024",
+      "insunits": 4,
+      "audit_errors": 0,
+      "layer_count": 4,
+      "distinct_aci": 4,
+      "missing_true_color": []
+    }
+  }
+}

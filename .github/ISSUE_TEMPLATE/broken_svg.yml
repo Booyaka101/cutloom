@@ -1,0 +1,57 @@
+name: Broken SVG or Trace Report
+description: Report an SVG or raster image that CutLoom mishandled for Cricut, LightBurn, or Embroidery export.
+title: "[Bug] Broken SVG/trace: "
+labels: ["bug", "geometry"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a geometry or export issue. Please attach a minimal SVG or raster sample if you can share it publicly.
+  - type: dropdown
+    id: target
+    attributes:
+      label: Target machine / output
+      options:
+        - Cricut Design Space (SVG)
+        - Silhouette Studio (SVG)
+        - LightBurn Laser (DXF / SVG)
+        - Embroidery (.PES / .DST)
+        - Web Workbench UI
+    validations:
+      required: true
+  - type: dropdown
+    id: tracer
+    attributes:
+      label: Input mode / tracer
+      options:
+        - Existing SVG (prep-svg)
+        - Classic CPU trace
+        - Centerline skeleton trace
+        - Neural Unlimited-SVG (GPU)
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What went wrong?
+      description: Describe the visual artifact, missing layer, overlap, curve overshoot, or export error.
+      placeholder: "Example: A clipped circle rendered unclipped on export, or LightBurn rejected the DXF."
+    validations:
+      required: true
+  - type: textarea
+    id: options
+    attributes:
+      label: Options used
+      description: Width (mm), mode (punch-through/layered), palette, offset_mm, kerf_mm, gradient bands, score strokes, etc.
+      placeholder: width_mm=80, mode=punch-through, palette=oracal-651, fit_curves=true
+  - type: textarea
+    id: attachments
+    attributes:
+      label: Sample SVG/PNG and preflight JSON
+      description: Drag and drop the input file and optional preflight JSON report here.
+  - type: input
+    id: environment
+    attributes:
+      label: OS and Python version
+      placeholder: Windows 11, Python 3.12.10, CPU-only or RTX 4090

@@ -1,0 +1,206 @@
+{
+  "dimensions_mm": {
+    "width": 80.0,
+    "height": 80.0
+  },
+  "mode": "punch-through",
+  "layer_count": 9,
+  "layers": [
+    {
+      "id": "layer-01-1e293b",
+      "name": "#1E293B",
+      "color_hex": "#1e293b",
+      "polygon_count": 1,
+      "area_mm2": 996.4501,
+      "node_count": 526,
+      "exported_node_count": 32,
+      "bbox_mm": [
+        4.8,
+        4.8,
+        75.2,
+        75.2
+      ],
+      "is_backing": false
+    },
+    {
+      "id": "layer-02-1768d7",
+      "name": "#1768D7",
+      "color_hex": "#1768d7",
+      "polygon_count": 1,
+      "area_mm2": 851.9006,
+      "node_count": 161,
+      "exported_node_count": 8,
+      "bbox_mm": [
+        8.8,
+        8.8,
+        24.4,
+        71.2
+      ],
+      "is_backing": false
+    },
+    {
+      "id": "layer-03-0c9cd5",
+      "name": "#0C9CD5",
+      "color_hex": "#0c9cd5",
+      "polygon_count": 2,
+      "area_mm2": 420.4734,
+      "node_count": 44,
+      "exported_node_count": 8,
+      "bbox_mm": [
+        24.4,
+        8.8,
+        40.0,
+        71.2
+      ],
+      "is_backing": false
+    },
+    {
+      "id": "layer-04-08b7bf",
+      "name": "#08B7BF",
+      "color_hex": "#08b7bf",
+      "polygon_count": 2,
+      "area_mm2": 420.4734,
+      "node_count": 44,
+      "exported_node_count": 8,
+      "bbox_mm": [
+        40.0,
+        8.8,
+        55.6,
+        71.2
+      ],
+      "is_backing": false
+    },
+    {
+      "id": "layer-05-0eb896",
+      "name": "#0EB896",
+      "color_hex": "#0eb896",
+      "polygon_count": 1,
+      "area_mm2": 851.9006,
+      "node_count": 161,
+      "exported_node_count": 8,
+      "bbox_mm": [
+        55.6,
+        8.8,
+        71.2,
+        71.2
+      ],
+      "is_backing": false
+    },
+    {
+      "id": "layer-06-fcdf70",
+      "name": "#FCDF70",
+      "color_hex": "#fcdf70",
+      "polygon_count": 1,
+      "area_mm2": 78.5258,
+      "node_count": 192,
+      "exported_node_count": 4,
+      "bbox_mm": [
+        35.0,
+        35.0,
+        45.0,
+        45.0
+      ],
+      "is_backing": false
+    },
+    {
+      "id": "layer-07-f8bd3b",
+      "name": "#F8BD3B",
+      "color_hex": "#f8bd3b",
+      "polygon_count": 1,
+      "area_mm2": 235.5774,
+      "node_count": 384,
+      "exported_node_count": 8,
+      "bbox_mm": [
+        30.0,
+        30.0,
+        50.0,
+        50.0
+      ],
+      "is_backing": false
+    },
+    {
+      "id": "layer-08-f3960d",
+      "name": "#F3960D",
+      "color_hex": "#f3960d",
+      "polygon_count": 1,
+      "area_mm2": 392.629,
+      "node_count": 384,
+      "exported_node_count": 8,
+      "bbox_mm": [
+        25.0,
+        25.0,
+        55.0,
+        55.0
+      ],
+      "is_backing": false
+    },
+    {
+      "id": "layer-09-e44c1e",
+      "name": "#E44C1E",
+      "color_hex": "#e44c1e",
+      "polygon_count": 1,
+      "area_mm2": 549.4003,
+      "node_count": 320,
+      "exported_node_count": 8,
+      "bbox_mm": [
+        20.0,
+        20.0,
+        60.0,
+        60.0
+      ],
+      "is_backing": false
+    }
+  ],
+  "overlap_area_mm2": 0.0,
+  "sliver_count": 0,
+  "slivers": [],
+  "node_count": 2216,
+  "raw_node_count": 2216,
+  "exported_node_count": 92,
+  "score_path_count": 0,
+  "palette_name": null,
+  "palette_matches": {},
+  "registration_marks": false,
+  "weeding_box": false,
+  "text_elements_skipped": 0,
+  "mirror_x": false,
+  "rotate_deg": 0,
+  "backing_layer_id": null,
+  "warnings": [],
+  "sanitize": {
+    "duplicate_ids_fixed": 0,
+    "clip_paths_removed": 0,
+    "strokes_expanded": 0,
+    "primitives_converted": 3,
+    "xml_repaired": false,
+    "alpha_bg_dropped": false,
+    "clip_paths_applied": 0,
+    "text_elements_outlined": 0,
+    "filters_removed": 0,
+    "patterns_flattened": 0,
+    "embedded_images_found": 0,
+    "warnings": []
+  },
+  "validation": {
+    "valid": true,
+    "svg_ok": true,
+    "dxf_ok": true,
+    "errors": [],
+    "svg": {
+      "has_xmlns": true,
+      "has_neg_zero": false,
+      "has_sci_notation": false,
+      "forbidden_tags": [],
+      "empty_groups": 0,
+      "has_class_attr": false
+    },
+    "dxf": {
+      "dxf_version": "AC1024",
+      "insunits": 4,
+      "audit_errors": 0,
+      "layer_count": 9,
+      "distinct_aci": 9,
+      "missing_true_color": []
+    }
+  }
+}

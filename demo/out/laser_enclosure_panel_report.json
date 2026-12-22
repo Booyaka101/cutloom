@@ -1,0 +1,138 @@
+{
+  "dimensions_mm": {
+    "width": 120.0,
+    "height": 75.0
+  },
+  "mode": "punch-through",
+  "layer_count": 3,
+  "layers": [
+    {
+      "id": "layer-01-ff8000",
+      "name": "Orange (L05)",
+      "color_hex": "#ff8000",
+      "polygon_count": 1,
+      "area_mm2": 5426.452,
+      "node_count": 624,
+      "exported_node_count": 44,
+      "bbox_mm": [
+        6.0,
+        6.0,
+        114.0,
+        69.0
+      ],
+      "is_backing": false
+    },
+    {
+      "id": "layer-02-f5f5f5",
+      "name": "White (L13)",
+      "color_hex": "#f5f5f5",
+      "polygon_count": 8,
+      "area_mm2": 1202.5528,
+      "node_count": 578,
+      "exported_node_count": 94,
+      "bbox_mm": [
+        12.0,
+        12.0022,
+        108.0,
+        62.9978
+      ],
+      "is_backing": false
+    },
+    {
+      "id": "layer-03-000000",
+      "name": "Black (L01)",
+      "color_hex": "#000000",
+      "polygon_count": 6,
+      "area_mm2": 126.6819,
+      "node_count": 162,
+      "exported_node_count": 62,
+      "bbox_mm": [
+        39.943,
+        33.5208,
+        80.7283,
+        40.5
+      ],
+      "is_backing": false
+    }
+  ],
+  "overlap_area_mm2": 0.0,
+  "sliver_count": 0,
+  "slivers": [],
+  "node_count": 1364,
+  "raw_node_count": 1364,
+  "exported_node_count": 200,
+  "score_path_count": 2,
+  "palette_name": "laser-basic",
+  "palette_matches": {
+    "layer-01-ff8000": {
+      "code": "L05",
+      "name": "Orange",
+      "hex": "#ff8000",
+      "palette": "laser-basic",
+      "palette_name": "Laser Basic Palette",
+      "source_hex": "#d97706",
+      "delta_e": 7.33
+    },
+    "layer-02-f5f5f5": {
+      "code": "L13",
+      "name": "White",
+      "hex": "#f5f5f5",
+      "palette": "laser-basic",
+      "palette_name": "Laser Basic Palette",
+      "source_hex": "#f6f6f3",
+      "delta_e": 1.59
+    },
+    "layer-03-000000": {
+      "code": "L01",
+      "name": "Black",
+      "hex": "#000000",
+      "palette": "laser-basic",
+      "palette_name": "Laser Basic Palette",
+      "source_hex": "#1c1c1a",
+      "delta_e": 6.29
+    }
+  },
+  "registration_marks": false,
+  "weeding_box": false,
+  "text_elements_skipped": 0,
+  "mirror_x": false,
+  "rotate_deg": 0,
+  "backing_layer_id": null,
+  "warnings": [],
+  "sanitize": {
+    "duplicate_ids_fixed": 0,
+    "clip_paths_removed": 0,
+    "strokes_expanded": 0,
+    "primitives_converted": 6,
+    "xml_repaired": false,
+    "alpha_bg_dropped": false,
+    "clip_paths_applied": 0,
+    "text_elements_outlined": 1,
+    "filters_removed": 0,
+    "patterns_flattened": 0,
+    "embedded_images_found": 0,
+    "warnings": []
+  },
+  "validation": {
+    "valid": true,
+    "svg_ok": true,
+    "dxf_ok": true,
+    "errors": [],
+    "svg": {
+      "has_xmlns": true,
+      "has_neg_zero": false,
+      "has_sci_notation": false,
+      "forbidden_tags": [],
+      "empty_groups": 0,
+      "has_class_attr": false
+    },
+    "dxf": {
+      "dxf_version": "AC1024",
+      "insunits": 4,
+      "audit_errors": 0,
+      "layer_count": 4,
+      "distinct_aci": 4,
+      "missing_true_color": []
+    }
+  }
+}
