@@ -4,6 +4,10 @@ Local raster-to-vector, 2D CAM cut-prep, and machine-embroidery studio for **vin
 
 CutLoom runs 100% locally on CPU for SVG sanitization, flat-color tracing, centerline laser tracing, CAM cut preparation, DXF/ZIP export, and `.PES`/`.DST` stitch generation, with optional local GPU neural tracing via `baidu/Unlimited-SVG`.
 
+![CutLoom Stitch Sim workbench with Brother 4x4 hoop overlay, underlay toggle, and sew-out playback scrubber](docs/screenshots/stitch-sim-hoop.png)
+
+![CutLoom Laser Centerline mode digitized into single-pass bean stitches](docs/screenshots/centerline-bean-stitch.png)
+
 ## Three Machine Lanes
 
 1. **Vinyl Cutters (Cricut, Silhouette)**: Real geometric `<clipPath>` intersection, system-font `<text>` outlining with kerning, Illustrator `<style>` CSS inlining, `<use>` expansion, duplicate ID repair, stroke expansion to filled outlines, punch-through or layered boolean prep, HTV horizontal `mirror_x` and `90°` rotation, die-cut sticker `offset_mm` contours, outer backing layer generation, layer merge/delete/recolor/reorder, step-and-repeat sheet tiling, per-sliver keep/drop, Oracal 651 / Siser HTV CIEDE2000 snapping, Cricut mat-limit warnings and mat overlays, clean mm-unit SVGs, and per-color layer-pack ZIPs.
