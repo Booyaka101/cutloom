@@ -38,9 +38,18 @@ from cutloom.svg.sanitize import SanitizeReport, sanitize_svg
 
 logger = logging.getLogger(__name__)
 
-_REPO_ROOT = Path(__file__).resolve().parents[2]
-_DEFAULT_WEB_DIST = _REPO_ROOT / "web" / "dist"
-_DEFAULT_DEMO_DIR = _REPO_ROOT / "demo"
+_PKG_DIR = Path(__file__).resolve().parent
+_REPO_ROOT = _PKG_DIR.parents[1]
+_DEFAULT_WEB_DIST = (
+    _PKG_DIR / "web_dist"
+    if (_PKG_DIR / "web_dist" / "index.html").is_file()
+    else _REPO_ROOT / "web" / "dist"
+)
+_DEFAULT_DEMO_DIR = (
+    _PKG_DIR / "demo_assets"
+    if (_PKG_DIR / "demo_assets").is_dir()
+    else _REPO_ROOT / "demo"
+)
 _JOB_ID_RE = re.compile(r"^[0-9a-f]{32}$")
 _SAFE_STEM_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _SVG_LIKE_RE = re.compile(

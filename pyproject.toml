@@ -58,5 +58,8 @@ cutloom = "cutloom.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+cutloom = ["web_dist/**/*", "web_dist/*", "demo_assets/*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

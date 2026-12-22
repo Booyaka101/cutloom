@@ -22,6 +22,8 @@ htmlcov/
 node_modules/
 web/node_modules/
 web/dist/
+src/cutloom/web_dist/
+src/cutloom/demo_assets/
 npm-debug.log*
 
 # OS / IDE
