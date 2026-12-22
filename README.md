@@ -10,7 +10,7 @@ CutLoom runs 100% locally on CPU for SVG sanitization, flat-color tracing, cente
 
 ## Quick Start (No Command Line)
 
-- **Try in your browser (no install):** [CutLoom on Hugging Face Spaces](https://huggingface.co/spaces/Booyaka101/cutloom) (runs all CPU vinyl, laser, and embroidery lanes; files stay ephemeral).
+- **Try in your browser (no install):** [cutloom.fly.dev](https://cutloom.fly.dev) (runs all CPU vinyl, laser, and embroidery lanes; sleeps when idle so the first load may take a few seconds, and files stay ephemeral).
 - **Download Windows Desktop App (no Python required):** Grab `CutLoom-windows-x64.zip` from [GitHub Releases](https://github.com/Booyaka101/cutloom/releases/latest), unzip, and double-click `CutLoom.exe`. Keep the console window open while you work. *(Unsigned builds trigger Windows SmartScreen on first launch; click More info -> Run anyway.)*
 - **Run with Docker:**
 
