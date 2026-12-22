@@ -8,6 +8,17 @@ CutLoom runs 100% locally on CPU for SVG sanitization, flat-color tracing, cente
 
 ![CutLoom Laser Centerline mode digitized into single-pass bean stitches](docs/screenshots/centerline-bean-stitch.png)
 
+## Quick Start (No Command Line)
+
+- **Try in your browser (no install):** [CutLoom on Hugging Face Spaces](https://huggingface.co/spaces/Booyaka101/cutloom) (runs all CPU vinyl, laser, and embroidery lanes; files stay ephemeral).
+- **Download Windows Desktop App (no Python required):** Grab `CutLoom-windows-x64.zip` from [GitHub Releases](https://github.com/Booyaka101/cutloom/releases/latest), unzip, and double-click `CutLoom.exe`. Keep the console window open while you work. *(Unsigned builds trigger Windows SmartScreen on first launch; click More info -> Run anyway.)*
+- **Run with Docker:**
+
+```bash
+docker build -t cutloom .
+docker run --rm -p 7860:7860 cutloom
+```
+
 ## Three Machine Lanes
 
 1. **Vinyl Cutters (Cricut, Silhouette)**: Real geometric `<clipPath>` intersection, system-font `<text>` outlining with kerning, Illustrator `<style>` CSS inlining, `<use>` expansion, duplicate ID repair, stroke expansion to filled outlines, punch-through or layered boolean prep, HTV horizontal `mirror_x` and `90°` rotation, die-cut sticker `offset_mm` contours, outer backing layer generation, layer merge/delete/recolor/reorder, step-and-repeat sheet tiling, per-sliver keep/drop, Oracal 651 / Siser HTV CIEDE2000 snapping, Cricut mat-limit warnings and mat overlays, clean mm-unit SVGs, and per-color layer-pack ZIPs.
@@ -24,7 +35,7 @@ CutLoom `0.3.0` is a **beta** release. Exports are validated automatically via s
 
 Exports have **not yet** been tested inside proprietary Cricut Design Space, Silhouette Studio, LightBurn desktop apps, or on physical embroidery machines. If an import behaves unexpectedly, please file a report using the broken-SVG issue template (`broken_svg.yml`) with the offending input and machine/app version.
 
-## Installation
+## For Developers, CLI & Optional GPU
 
 CPU-first core (offline SVG prep, classic + centerline trace, DXF/ZIP, embroidery, web UI):
 

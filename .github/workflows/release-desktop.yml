@@ -1,0 +1,74 @@
+name: Build Windows Desktop App
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+  pull_request:
+    paths:
+      - "packaging/**"
+      - ".github/workflows/release-desktop.yml"
+      - "src/cutloom/**"
+      - "pyproject.toml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build frontend
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Stage bundled UI and demo assets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force src\cutloom\web_dist, src\cutloom\demo_assets | Out-Null
+          Copy-Item -Recurse -Force web\dist\* src\cutloom\web_dist\
+          Copy-Item -Force demo\clipped_logo.svg, demo\laser_enclosure_panel.svg, demo\gradient_sticker.svg, demo\flat_badge_600x300.png src\cutloom\demo_assets\
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install CutLoom and PyInstaller
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]" pyinstaller
+
+      - name: Build portable CutLoom.exe bundle
+        run: pyinstaller --noconfirm --clean packaging/cutloom.spec
+
+      - name: Smoke-test frozen CutLoom.exe
+        shell: pwsh
+        run: |
+          .\dist\CutLoom\CutLoom.exe --self-test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package CutLoom-windows-x64.zip
+        shell: pwsh
+        run: Compress-Archive -Path dist\CutLoom -DestinationPath CutLoom-windows-x64.zip -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CutLoom-windows-x64
+          path: CutLoom-windows-x64.zip
+
+      - name: Attach zip to GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.ref_name }}" CutLoom-windows-x64.zip --clobber
