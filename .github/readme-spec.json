@@ -1,0 +1,50 @@
+{
+  "title": "CutLoom",
+  "repo_slug": "cutloom",
+  "category": "CAM / EMBROIDERY",
+  "meta_right": "v0.3.0 BETA · CPU + GPU · AGPL-3.0",
+  "tagline": "Local raster-to-vector, 2D CAM cut-prep, and embroidery studio for vinyl, laser, and stitch machines.",
+  "schematic": "cad",
+  "status": "beta",
+  "metrics": [
+    ["LANES", "Vinyl · Laser · Stitch"],
+    ["EXPORTS", "SVG · DXF · PES/DST"],
+    ["RUNTIME", "Local Web + CLI"],
+    ["CHECKS", "Round-trip Verified"]
+  ],
+  "buttons": [
+    { "label": "LAUNCH LIVE DEMO", "primary": true },
+    { "label": "WINDOWS DESKTOP", "primary": false },
+    { "label": "QUICK START", "primary": false }
+  ],
+  "pipeline": [
+    { "title": "Input", "lines": ["PNG / SVG assets", "CSS & font repair"] },
+    { "title": "Trace & Prep", "lines": ["Classic / Centerline", "Booleans & kerf"], "accent": true },
+    { "title": "Digitize", "lines": ["Tatami fill & underlay", "Palettes & nesting"] },
+    { "title": "Export & Audit", "lines": ["mm SVG · AC1024 DXF", "PES / DST round-trip"] }
+  ],
+  "telemetry_chart": {
+    "subtitle": "RTX 4090 · 1200x600 BADGE",
+    "rows": [
+      { "label": "Warm GPU Trace Run", "pct": 0.68, "value": "33.0s · 67.2s cold", "tone": "accent" },
+      { "label": "Peak GPU VRAM", "pct": 0.53, "value": "12.67 / 24.0 GB · FP32", "tone": "neutral" },
+      { "label": "Render Fidelity", "pct": 0.82, "value": "SSIM 0.8203 · 0 overlap", "tone": "forest" },
+      { "label": "DXF Round-Trip Audit", "pct": 1.00, "value": "25 / 25 closed · 0 err", "tone": "forest" }
+    ]
+  },
+  "demo": {
+    "title": "cutloom · bash",
+    "lines": [
+      { "kind": "cmd", "text": "cutloom convert sticker.png --tracer classic --palette oracal-651 --out-svg cut.svg --out-dxf cut.dxf" },
+      { "kind": "dim", "text": "tracing raster input (classic CPU flat-color lane)" },
+      { "kind": "out", "text": "cam prep: punched booleans, snapped 6 colors to Oracal 651 (CIEDE2000)" },
+      { "kind": "ok", "text": "svg check: mm units, unique IDs, no clipPath/text/transform, resvg OK" },
+      { "kind": "ok", "text": "dxf check: AC1024 ($INSUNITS=4 mm), 0 ezdxf audit errors" },
+      { "kind": "cmd", "text": "cutloom to-embroidery cut.svg --out-pes logo.pes --out-dst logo.dst --width-mm 90 --palette dmc" },
+      { "kind": "ok", "text": "pes/dst check: finite stitches, max_step_mm <= 12.1 mm, pyembroidery OK" }
+    ]
+  },
+  "telemetry": {
+    "github_release": true
+  }
+}

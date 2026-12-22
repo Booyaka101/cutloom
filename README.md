@@ -5,6 +5,14 @@
 </picture>
 
 <p align="center">
+  <a href="https://cutloom.fly.dev"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/btn-1-dark.svg"><img alt="Launch live demo" src=".github/assets/btn-1-light.svg" height="34"></picture></a>
+  &nbsp;
+  <a href="https://github.com/Booyaka101/cutloom/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/btn-2-dark.svg"><img alt="Windows desktop release" src=".github/assets/btn-2-light.svg" height="34"></picture></a>
+  &nbsp;
+  <a href="#quick-start"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/btn-3-dark.svg"><img alt="Quick start" src=".github/assets/btn-3-light.svg" height="34"></picture></a>
+</p>
+
+<p align="center">
   <a href="https://github.com/Booyaka101/cutloom/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Booyaka101/cutloom/ci.yml?branch=main&style=flat-square&labelColor=181816&color=1f6f4a"></a>
   <img alt="Status" src="https://img.shields.io/badge/beta-v0.3.0-c24d2c?style=flat-square&labelColor=181816">
   <a href="https://cutloom.fly.dev"><img alt="Live Demo" src="https://img.shields.io/badge/demo-cutloom.fly.dev-5c5a54?style=flat-square&labelColor=181816"></a>
@@ -15,6 +23,7 @@
   <a href="#quick-start">Quick Start</a> &nbsp;&middot;&nbsp;
   <a href="#three-machine-lanes">Machine Lanes</a> &nbsp;&middot;&nbsp;
   <a href="#pipeline">Pipeline</a> &nbsp;&middot;&nbsp;
+  <a href="#telemetry">Telemetry</a> &nbsp;&middot;&nbsp;
   <a href="#reference-and-deep-dives">Reference</a> &nbsp;&middot;&nbsp;
   <a href="#license">License</a>
 </p>
@@ -34,6 +43,12 @@ Local raster-to-vector, 2D CAM cut-prep, and machine-embroidery studio for **vin
   </tr>
 </table>
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/divider-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/assets/divider-light.svg">
+  <img alt="" src=".github/assets/divider-light.svg" width="100%">
+</picture>
+
 ## Quick Start
 
 No command line required:
@@ -47,6 +62,18 @@ No command line required:
 > [!NOTE]
 > Unsigned Windows builds trigger Windows SmartScreen on first launch. Click **More info** and then **Run anyway**.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/demo-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/assets/demo-light.svg">
+  <img alt="CutLoom CLI conversion and round-trip verification replay" src=".github/assets/demo-light.svg" width="100%">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/divider-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/assets/divider-light.svg">
+  <img alt="" src=".github/assets/divider-light.svg" width="100%">
+</picture>
+
 ## Three Machine Lanes
 
 | Lane | Targets & Outputs | Capabilities |
@@ -55,16 +82,47 @@ No command line required:
 | **Laser Cutters** | LightBurn (`DXF` R2010 `AC1024`) | Millimeter units, distinct ACI and RGB `true_color` layers, corner-aware cubic Bezier and exact `CIRCLE` curve fitting, `kerf_mm` exterior/hole compensation, single-pass open `SCORE` fold lines, laser bed overlays, skeletonized raster centerline tracing (`--tracer centerline`) |
 | **Embroidery Machines** | Brother `.PES`, Tajima `.DST` | Scanline tatami fill with edge-run/perpendicular underlay, pull compensation, micro lock stitches, nearest-neighbor chain/polygon routing, running/bean stitches for open score paths, jump subdivision (`<= 11.5 mm`), DMC/Madeira thread palettes or exact layer-color matching, Brother hoop overlays, interactive `Stitch Sim` playback scrubber, stitch/underlay/trim/travel/runtime stats, direct `to-embroidery` export |
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/divider-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/assets/divider-light.svg">
+  <img alt="" src=".github/assets/divider-light.svg" width="100%">
+</picture>
+
 ## Pipeline
 
-```mermaid
-flowchart LR
-    A["PNG / SVG Input"] --> B["Sanitize or Trace (Classic / Centerline / GPU)"]
-    B --> C["CAM Prep: Booleans, Kerf, Offset, Palettes"]
-    C --> D["Vinyl: mm SVG + ZIP"]
-    C --> E["Laser: AC1024 DXF"]
-    C --> F["Embroidery: PES / DST + Stitch Sim"]
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/pipeline-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/assets/pipeline-light.svg">
+  <img alt="CutLoom 4-stage CAM and embroidery pipeline" src=".github/assets/pipeline-light.svg" width="100%">
+</picture>
+
+```diff
+- <svg viewBox="0 0 800 400">
+-   <defs><clipPath id="mask"><rect width="400" height="400"/></clipPath></defs>
+-   <g transform="scale(0.5)" clip-path="url(#mask)">
+-     <text class="label">LOGO</text>
+-   </g>
+- </svg>
++ <svg xmlns="http://www.w3.org/2000/svg" width="80mm" height="40mm" viewBox="0 0 80 40">
++   <g id="layer-01-oracal-black">
++     <path id="cut-001" d="M 10.0 8.5 L 42.0 8.5 ... Z" fill="#161614"/>
++   </g>
++ </svg>
 ```
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/divider-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/assets/divider-light.svg">
+  <img alt="" src=".github/assets/divider-light.svg" width="100%">
+</picture>
+
+## Telemetry
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/metrics-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/assets/metrics-light.svg">
+  <img alt="CutLoom RTX 4090 benchmark and round-trip audit metrics" src=".github/assets/metrics-light.svg" width="100%">
+</picture>
 
 > [!WARNING]
 > **Beta 0.3.0 validation status.** Exports are automatically checked with strict round-trip open-source readers (`xml.etree.ElementTree`, `resvg-py`, `ezdxf`, and `pyembroidery`), but have **not yet** been tested inside proprietary Cricut Design Space, Silhouette Studio, LightBurn desktop apps, or on physical embroidery machines. If an import behaves unexpectedly, please file a report with the broken-SVG issue template (`broken_svg.yml`) including the input file and machine/app version.
