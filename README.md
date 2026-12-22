@@ -1,51 +1,84 @@
-# CutLoom
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/banner-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/assets/banner-light.svg">
+  <img alt="CutLoom: local raster-to-vector, 2D CAM cut-prep, and embroidery studio" src=".github/assets/banner-light.svg" width="100%">
+</picture>
 
-Local raster-to-vector, 2D CAM cut-prep, and machine-embroidery studio for **vinyl cutters**, **laser cutters**, and **embroidery machines**.
+<p align="center">
+  <a href="https://github.com/Booyaka101/cutloom/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Booyaka101/cutloom/ci.yml?branch=main&style=flat-square&labelColor=181816&color=1f6f4a"></a>
+  <img alt="Status" src="https://img.shields.io/badge/beta-v0.3.0-c24d2c?style=flat-square&labelColor=181816">
+  <a href="https://cutloom.fly.dev"><img alt="Live Demo" src="https://img.shields.io/badge/demo-cutloom.fly.dev-5c5a54?style=flat-square&labelColor=181816"></a>
+  <a href="./LICENSE"><img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-5c5a54?style=flat-square&labelColor=181816"></a>
+</p>
 
-CutLoom runs 100% locally on CPU for SVG sanitization, flat-color tracing, centerline laser tracing, CAM cut preparation, DXF/ZIP export, and `.PES`/`.DST` stitch generation, with optional local GPU neural tracing via `baidu/Unlimited-SVG`.
+<p align="center">
+  <a href="#quick-start">Quick Start</a> &nbsp;&middot;&nbsp;
+  <a href="#three-machine-lanes">Machine Lanes</a> &nbsp;&middot;&nbsp;
+  <a href="#pipeline">Pipeline</a> &nbsp;&middot;&nbsp;
+  <a href="#reference-and-deep-dives">Reference</a> &nbsp;&middot;&nbsp;
+  <a href="#license">License</a>
+</p>
 
-![CutLoom Stitch Sim workbench with Brother 4x4 hoop overlay, underlay toggle, and sew-out playback scrubber](docs/screenshots/stitch-sim-hoop.png)
+Local raster-to-vector, 2D CAM cut-prep, and machine-embroidery studio for **vinyl cutters**, **laser cutters**, and **embroidery machines**. Runs 100% locally on CPU for SVG sanitization, flat-color tracing, centerline laser tracing, CAM cut preparation, DXF/ZIP export, and `.PES`/`.DST` stitch generation, with optional local GPU neural tracing via `baidu/Unlimited-SVG`.
 
-![CutLoom Laser Centerline mode digitized into single-pass bean stitches](docs/screenshots/centerline-bean-stitch.png)
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/stitch-sim-hoop.png" alt="CutLoom Stitch Sim workbench with Brother 4x4 hoop overlay, underlay toggle, and sew-out playback scrubber" width="100%">
+      <br><sub><b>Stitch Sim Workbench</b>: Brother 4x4 hoop overlay, underlay toggle, and sew-out playback scrubber.</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/screenshots/centerline-bean-stitch.png" alt="CutLoom Laser Centerline mode digitized into single-pass bean stitches" width="100%">
+      <br><sub><b>Laser Centerline Mode</b>: Single-pass centerline tracing digitized into bean stitches.</sub>
+    </td>
+  </tr>
+</table>
 
-## Quick Start (No Command Line)
+## Quick Start
 
-- **Try in your browser (no install):** [cutloom.fly.dev](https://cutloom.fly.dev) (runs all CPU vinyl, laser, and embroidery lanes; sleeps when idle so the first load may take a few seconds, and files stay ephemeral).
-- **Download Windows Desktop App (no Python required):** Grab `CutLoom-windows-x64.zip` from [GitHub Releases](https://github.com/Booyaka101/cutloom/releases/latest), unzip, and double-click `CutLoom.exe`. Keep the console window open while you work. *(Unsigned builds trigger Windows SmartScreen on first launch; click More info -> Run anyway.)*
-- **Run with Docker:**
+No command line required:
 
-```bash
-docker build -t cutloom .
-docker run --rm -p 7860:7860 cutloom
-```
+| Option | How to run | Notes |
+| --- | --- | --- |
+| **Browser** | Open [cutloom.fly.dev](https://cutloom.fly.dev) | Runs all CPU vinyl, laser, and embroidery lanes. Sleeps when idle, so first load takes a few seconds; files stay ephemeral. |
+| **Windows Desktop** | Grab `CutLoom-windows-x64.zip` from [GitHub Releases](https://github.com/Booyaka101/cutloom/releases/latest) | Unzip and double-click `CutLoom.exe`. Keep the console window open while working. No Python required. |
+| **Docker** | `docker build -t cutloom . && docker run --rm -p 7860:7860 cutloom` | Self-hosted web UI on port `7860`. |
+
+> [!NOTE]
+> Unsigned Windows builds trigger Windows SmartScreen on first launch. Click **More info** and then **Run anyway**.
 
 ## Three Machine Lanes
 
-1. **Vinyl Cutters (Cricut, Silhouette)**: Real geometric `<clipPath>` intersection, system-font `<text>` outlining with kerning, Illustrator `<style>` CSS inlining, `<use>` expansion, duplicate ID repair, stroke expansion to filled outlines, punch-through or layered boolean prep, HTV horizontal `mirror_x` and `90°` rotation, die-cut sticker `offset_mm` contours, outer backing layer generation, layer merge/delete/recolor/reorder, step-and-repeat sheet tiling, per-sliver keep/drop, Oracal 651 / Siser HTV CIEDE2000 snapping, Cricut mat-limit warnings and mat overlays, clean mm-unit SVGs, and per-color layer-pack ZIPs.
-2. **Laser Cutters (LightBurn)**: R2010 (`AC1024`) DXF exports with mm units, distinct ACI and RGB `true_color` layers, corner-aware cubic Bezier and exact `CIRCLE` curve fitting, `kerf_mm` exterior/hole compensation, single-pass open `SCORE` fold lines, laser bed overlays, and skeletonized raster centerline tracing (`--tracer centerline`).
-3. **Embroidery Machines (Brother `.PES`, Tajima `.DST`)**: Scanline tatami fill with edge-run/perpendicular underlay, pull compensation, micro lock stitches, nearest-neighbor chain/polygon routing, running/bean stitches for open score paths, jump subdivision (`<= 11.5 mm`), DMC/Madeira thread palettes or exact layer-color matching, Brother hoop overlays, interactive `Stitch Sim` playback scrubber, stitch/underlay/trim/travel/runtime stats, and direct `to-embroidery` export.
+| Lane | Targets & Outputs | Capabilities |
+| --- | --- | --- |
+| **Vinyl Cutters** | Cricut, Silhouette (`SVG`, layer-pack `ZIP`) | Real geometric `<clipPath>` intersection, system-font `<text>` outlining with kerning, Illustrator `<style>` CSS inlining, `<use>` expansion, duplicate ID repair, stroke expansion to filled outlines, punch-through or layered boolean prep, HTV horizontal `mirror_x` and 90° rotation, die-cut sticker `offset_mm` contours, outer backing layer generation, layer merge/delete/recolor/reorder, step-and-repeat sheet tiling, per-sliver keep/drop, Oracal 651 / Siser HTV CIEDE2000 snapping, Cricut mat-limit warnings and mat overlays, clean mm-unit SVGs |
+| **Laser Cutters** | LightBurn (`DXF` R2010 `AC1024`) | Millimeter units, distinct ACI and RGB `true_color` layers, corner-aware cubic Bezier and exact `CIRCLE` curve fitting, `kerf_mm` exterior/hole compensation, single-pass open `SCORE` fold lines, laser bed overlays, skeletonized raster centerline tracing (`--tracer centerline`) |
+| **Embroidery Machines** | Brother `.PES`, Tajima `.DST` | Scanline tatami fill with edge-run/perpendicular underlay, pull compensation, micro lock stitches, nearest-neighbor chain/polygon routing, running/bean stitches for open score paths, jump subdivision (`<= 11.5 mm`), DMC/Madeira thread palettes or exact layer-color matching, Brother hoop overlays, interactive `Stitch Sim` playback scrubber, stitch/underlay/trim/travel/runtime stats, direct `to-embroidery` export |
 
-## Compatibility & Validation Status
+## Pipeline
 
-CutLoom `0.3.0` is a **beta** release. Exports are validated automatically via strict round-trip checks with open-source readers and schema rules:
+```mermaid
+flowchart LR
+    A["PNG / SVG Input"] --> B["Sanitize or Trace (Classic / Centerline / GPU)"]
+    B --> C["CAM Prep: Booleans, Kerf, Offset, Palettes"]
+    C --> D["Vinyl: mm SVG + ZIP"]
+    C --> E["Laser: AC1024 DXF"]
+    C --> F["Embroidery: PES / DST + Stitch Sim"]
+```
 
-- **SVG**: XML parse (`xml.etree.ElementTree`), explicit `mm` dimensions and `viewBox`, unique IDs, no `<text>`, `<clipPath>`, `<filter>`, `<image>`, `<use>`, empty `<g>`, cut-path `transform`, or scientific-notation/`-0.0` numeric attributes, plus `resvg-py` render-back.
-- **DXF**: `ezdxf` re-open and `audit()` verifying `AC1024`, `$INSUNITS=4` (mm), distinct layers, and zero audit errors.
-- **PES / DST**: `pyembroidery.read()` re-open verifying non-empty finite stitches, positive bounds, and `max_step_mm <= 12.1 mm`.
+> [!WARNING]
+> **Beta 0.3.0 validation status.** Exports are automatically checked with strict round-trip open-source readers (`xml.etree.ElementTree`, `resvg-py`, `ezdxf`, and `pyembroidery`), but have **not yet** been tested inside proprietary Cricut Design Space, Silhouette Studio, LightBurn desktop apps, or on physical embroidery machines. If an import behaves unexpectedly, please file a report with the broken-SVG issue template (`broken_svg.yml`) including the input file and machine/app version.
 
-Exports have **not yet** been tested inside proprietary Cricut Design Space, Silhouette Studio, LightBurn desktop apps, or on physical embroidery machines. If an import behaves unexpectedly, please file a report using the broken-SVG issue template (`broken_svg.yml`) with the offending input and machine/app version.
+## Reference and Deep Dives
 
-## For Developers, CLI & Optional GPU
+<details>
+<summary><strong>Developer install, CLI commands, and optional GPU setup</strong></summary>
 
 CPU-first core (offline SVG prep, classic + centerline trace, DXF/ZIP, embroidery, web UI):
 
 ```bash
 py -3.12 -m pip install cutloom
-```
-
-Or from source in editable mode:
-
-```bash
+# or editable from source:
 py -3.12 -m pip install -e ".[dev]"
 ```
 
@@ -55,67 +88,70 @@ Optional local GPU neural inference (`baidu/Unlimited-SVG`, RTX 4090 / 14+ GB VR
 py -3.12 -m pip install -e ".[gpu]"
 ```
 
-## Quick Start
-
-Check your environment:
+Common CLI commands:
 
 ```bash
+# Check environment
 cutloom doctor
-```
 
-Launch the local CAD/CAM workbench UI (or double-click `launch.bat` on Windows):
-
-```bash
+# Launch local CAD/CAM workbench UI (or double-click launch.bat on Windows)
 cutloom ui --host 127.0.0.1 --port 8765
-```
 
-Prepare an SVG for vinyl or laser cutting:
+# Prepare an SVG for vinyl or laser cutting
+cutloom prep-svg input.svg --out-svg cut.svg --out-dxf cut.dxf --report report.json \
+  --width-mm 80 --mode punch-through --palette oracal-651 --offset-mm 3.0
 
-```bash
-cutloom prep-svg input.svg --out-svg cut.svg --out-dxf cut.dxf --report report.json --width-mm 80 --mode punch-through --palette oracal-651 --offset-mm 3.0
-```
+# Trace a flat-color PNG on CPU (or --tracer centerline for single-pass laser lines)
+cutloom convert sticker.png --tracer classic --out-svg cut.svg --out-dxf cut.dxf \
+  --zip pack.zip --width-mm 100
 
-Trace a flat-color PNG on CPU (or `--tracer centerline` for single-pass laser lines):
+# Convert an SVG directly to Brother .PES and Tajima .DST
+cutloom to-embroidery logo.svg --out-pes logo.pes --out-dst logo.dst \
+  --width-mm 90 --palette dmc
 
-```bash
-cutloom convert sticker.png --tracer classic --out-svg cut.svg --out-dxf cut.dxf --zip pack.zip --width-mm 100
-```
-
-Convert an SVG directly to Brother `.PES` and Tajima `.DST`:
-
-```bash
-cutloom to-embroidery logo.svg --out-pes logo.pes --out-dst logo.dst --width-mm 90 --palette dmc
-```
-
-Batch process a directory:
-
-```bash
+# Batch process a directory
 cutloom batch ./inputs ./outputs --width-mm 100 --mode punch-through --zip pack.zip
 ```
 
-## Measured Local GPU Performance
+</details>
 
-Tested end-to-end on Windows 11 with an NVIDIA GeForce RTX 4090 (24 GB VRAM, PyTorch 2.6.0+cu126, `transformers==4.46.3`, `baidu/Unlimited-SVG`, `1200x600` non-square badge):
+<details>
+<summary><strong>Automated validation checks and RTX 4090 benchmark</strong></summary>
 
-- Cold run (load + generate): `67.2 s` (`20.4 s` load, `44.3 s` generate for 798 tokens)
-- Warm run: `33.0 s`
-- Peak VRAM: `12.67 GB` allocated / `13.31 GB` reserved (all 11 MoEGate layers guarded in FP32)
-- Output quality: `SSIM = 0.8203`, `overlap_area_mm2 = 0.0`, DXF `AC1024` `25/25` closed polylines, `0` audit errors
+**Round-trip format checks:**
 
-## Repository Layout
+- **SVG**: XML parse (`xml.etree.ElementTree`), explicit `mm` dimensions and `viewBox`, unique IDs, no `<text>`, `<clipPath>`, `<filter>`, `<image>`, `<use>`, empty `<g>`, cut-path `transform`, or scientific-notation/`-0.0` numeric attributes, plus `resvg-py` render-back.
+- **DXF**: `ezdxf` re-open and `audit()` verifying `AC1024`, `$INSUNITS=4` (mm), distinct layers, and zero audit errors.
+- **PES / DST**: `pyembroidery.read()` re-open verifying non-empty finite stitches, positive bounds, and `max_step_mm <= 12.1 mm`.
 
-- `src/cutloom/svg/` - XML repair, CSS/use/clipPath/filter/pattern handling, font outlining, gradient extraction
-- `src/cutloom/eval/` - `resvg-py` rendering (with physical-unit normalization), SSIM/MSE, diff heatmaps
-- `src/cutloom/cam/` - polygon prep, offset/kerf, punch-through/layered booleans, curve fitting, palettes, SVG/DXF/ZIP export
-- `src/cutloom/embroidery.py` - tatami/running digitizer, `.PES`/`.DST` export, Stitch Sim preview data
-- `src/cutloom/inference/` - classic CPU trace, skeleton centerline trace, lazy-loaded `baidu/Unlimited-SVG` wrapper
-- `src/cutloom/server.py` & `web/` - FastAPI backend and light drafting-mat React/Vite workbench (incl. Stitch Sim)
-- `demo/` - procedural sample assets and runnable `generate_demos.py` / `run_demos.py` benchmark suite
+**Measured local GPU performance** (Windows 11, NVIDIA GeForce RTX 4090 24 GB VRAM, PyTorch 2.6.0+cu126, `transformers==4.46.3`, `baidu/Unlimited-SVG`, `1200x600` non-square badge):
+
+| Metric | Result |
+| --- | --- |
+| Cold run (load + generate) | `67.2 s` (`20.4 s` load, `44.3 s` generate for 798 tokens) |
+| Warm run | `33.0 s` |
+| Peak VRAM | `12.67 GB` allocated / `13.31 GB` reserved (all 11 MoEGate layers guarded in FP32) |
+| Output quality | `SSIM = 0.8203`, `overlap_area_mm2 = 0.0`, DXF `AC1024` `25/25` closed polylines, `0` audit errors |
+
+</details>
+
+<details>
+<summary><strong>Repository layout</strong></summary>
+
+| Path | Role |
+| --- | --- |
+| `src/cutloom/svg/` | XML repair, CSS/use/clipPath/filter/pattern handling, font outlining, gradient extraction |
+| `src/cutloom/eval/` | `resvg-py` rendering (with physical-unit normalization), SSIM/MSE, diff heatmaps |
+| `src/cutloom/cam/` | Polygon prep, offset/kerf, punch-through/layered booleans, curve fitting, palettes, SVG/DXF/ZIP export |
+| `src/cutloom/embroidery.py` | Tatami/running digitizer, `.PES`/`.DST` export, Stitch Sim preview data |
+| `src/cutloom/inference/` | Classic CPU trace, skeleton centerline trace, lazy-loaded `baidu/Unlimited-SVG` wrapper |
+| `src/cutloom/server.py` & `web/` | FastAPI backend and light drafting-mat React/Vite workbench (incl. Stitch Sim) |
+| `demo/` | Procedural sample assets and runnable `generate_demos.py` / `run_demos.py` benchmark suite |
+
+</details>
 
 ## License
 
 Copyright (C) 2026 Christo Bosch (Booyaka101).
 
 CutLoom is dual-licensed under the **GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)**. See [LICENSE](LICENSE) for details.
-
-**Commercial License:** For commercial licensing without AGPL-3.0-or-later copyleft obligations, contact Christo Bosch (`Booyaka101`) at cbosch101@gmail.com.
