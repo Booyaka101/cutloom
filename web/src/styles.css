@@ -487,6 +487,8 @@ a:focus-visible,
 .export-menu {
   position: fixed;
   min-width: 244px;
+  max-height: calc(100vh - 56px);
+  overflow-y: auto;
   background: #f6f6f3;
   border: 1px solid #9e9e94;
   border-radius: 2px;
@@ -1478,6 +1480,51 @@ a:focus-visible,
   font-weight: 600;
 }
 
+.emb-dl-section {
+  margin-top: 6px;
+}
+
+.emb-dl-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.emb-dl-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 4px 3px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: #ffffff;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.emb-dl-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.emb-dl-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.emb-dl-ext {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.emb-dl-brand {
+  font-size: 9px;
+  color: var(--ink-2);
+}
+
 .emb-block-list {
   display: flex;
   flex-direction: column;
@@ -2268,6 +2315,10 @@ a:focus-visible,
   border-radius: 2px;
   overflow: hidden;
   background: #e3e3dc;
+}
+
+.mode-seg.mode-seg-3 {
+  grid-template-columns: repeat(3, 1fr);
 }
 
 .mode-seg button {

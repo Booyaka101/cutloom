@@ -65,6 +65,11 @@ def _run_self_test() -> int:
         f"embroidery failed: {r_emb.text[:200]}"
     )
 
+    r_jef = client.get(r_emb.json()["downloads"]["jef"])
+    assert r_jef.status_code == 200 and len(r_jef.content) > 0, (
+        f"JEF download failed: {r_jef.status_code}"
+    )
+
     print(
         f"CUTLOOM_EXE_SELF_TEST_OK version={cutloom.__version__} "
         f"demos={len(demos)} stitches={r_emb.json()['stats']['stitch_count']}"

@@ -7,6 +7,7 @@ import {
 } from "../presets";
 import type {
   CutOptions,
+  EmbroideryFormat,
   EmbroideryOptions,
   EmbroideryPreview,
   InspectorTab,
@@ -14,6 +15,7 @@ import type {
   PrepResponse,
   ScoreStitchType,
   SliverWarning,
+  StitchMode,
   ThreadPaletteMode,
   TracerMode,
   UnitMode,
@@ -79,6 +81,7 @@ interface InspectorPanelProps {
   onOverrideLayerColor: (layerId: string, hex: string) => void;
   onMoveLayerOrder: (layerId: string, delta: -1 | 1) => void;
   onResetLayerEdits: () => void;
+  onExportEmbroidery?: (fmt: EmbroideryFormat, url: string, fallbackName: string) => void;
 }
 
 function EyeIcon({ open }: { open: boolean }) {
@@ -142,6 +145,7 @@ export function InspectorPanel(props: InspectorPanelProps) {
     onOverrideLayerColor,
     onMoveLayerOrder,
     onResetLayerEdits,
+    onExportEmbroidery,
   } = props;
 
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
@@ -156,6 +160,8 @@ export function InspectorPanel(props: InspectorPanelProps) {
     fill_angle_deg: String(embOptions.fill_angle_deg),
     trim_jump_mm: String(embOptions.trim_jump_mm),
     pull_comp_mm: String(embOptions.pull_comp_mm),
+    satin_max_width_mm: String(embOptions.satin_max_width_mm),
+    satin_split_mm: String(embOptions.satin_split_mm),
   });
 
   useEffect(() => {
@@ -165,6 +171,8 @@ export function InspectorPanel(props: InspectorPanelProps) {
       fill_angle_deg: String(embOptions.fill_angle_deg),
       trim_jump_mm: String(embOptions.trim_jump_mm),
       pull_comp_mm: String(embOptions.pull_comp_mm),
+      satin_max_width_mm: String(embOptions.satin_max_width_mm),
+      satin_split_mm: String(embOptions.satin_split_mm),
     });
   }, [
     embOptions.row_spacing_mm,
@@ -172,6 +180,8 @@ export function InspectorPanel(props: InspectorPanelProps) {
     embOptions.fill_angle_deg,
     embOptions.trim_jump_mm,
     embOptions.pull_comp_mm,
+    embOptions.satin_max_width_mm,
+    embOptions.satin_split_mm,
   ]);
 
   type EmbNumericField = keyof typeof embDrafts;
@@ -181,6 +191,8 @@ export function InspectorPanel(props: InspectorPanelProps) {
     fill_angle_deg: [-180, 180],
     trim_jump_mm: [0.5, 11.5],
     pull_comp_mm: [0, 1.0],
+    satin_max_width_mm: [1.0, 20.0],
+    satin_split_mm: [2.0, 11.5],
   };
 
   const handleEmbDraftChange = (field: EmbNumericField, raw: string) => {
@@ -912,6 +924,77 @@ export function InspectorPanel(props: InspectorPanelProps) {
         {activeTab === "embroidery" && (
           <section className="insp-pane">
             <div className="setup-grid">
+              <div className="setup-field full">
+                <span className="setup-label" title="Auto routes narrow strokes (1.0 mm to Satin Max W) to satin columns and wide areas to tatami fill">
+                  Stitch mode
+                </span>
+                <div className="mode-seg mode-seg-3">
+                  {(
+                    [
+                      { id: "auto", label: "Auto", tip: "Auto-route narrow strokes to satin columns and wide regions to tatami fill" },
+                      { id: "tatami", label: "Tatami", tip: "Digitize all filled regions with scanline tatami fill" },
+                      { id: "satin", label: "Satin", tip: "Attempt satin columns up to 2x split limit (staggered split-satin)" },
+                    ] as const
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className={embOptions.stitch_mode === m.id ? "active" : ""}
+                      title={m.tip}
+                      onClick={() => onEmbOptionChange("stitch_mode", m.id as StitchMode)}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <label className="setup-field" htmlFor="emb-satin-max">
+                <span className="setup-label" title="Max characteristic stroke width routed to satin columns in Auto mode">
+                  Satin max W
+                </span>
+                <div className={`setup-input-wrap ${embOptions.stitch_mode === "tatami" ? "disabled" : ""}`}>
+                  <input
+                    id="emb-satin-max"
+                    type="number"
+                    min={1.0}
+                    max={20.0}
+                    step={0.5}
+                    disabled={embOptions.stitch_mode === "tatami"}
+                    value={embDrafts.satin_max_width_mm}
+                    onChange={(e) => handleEmbDraftChange("satin_max_width_mm", e.target.value)}
+                    onBlur={() => handleEmbDraftCommit("satin_max_width_mm")}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") handleEmbDraftCommit("satin_max_width_mm");
+                    }}
+                  />
+                  <span className="setup-unit">{mmUnit}</span>
+                </div>
+              </label>
+
+              <label className="setup-field" htmlFor="emb-satin-split">
+                <span className="setup-label" title="Insert staggered split-satin needle drops when column width exceeds this limit">
+                  Split satin
+                </span>
+                <div className={`setup-input-wrap ${embOptions.stitch_mode === "tatami" ? "disabled" : ""}`}>
+                  <input
+                    id="emb-satin-split"
+                    type="number"
+                    min={2.0}
+                    max={11.5}
+                    step={0.5}
+                    disabled={embOptions.stitch_mode === "tatami"}
+                    value={embDrafts.satin_split_mm}
+                    onChange={(e) => handleEmbDraftChange("satin_split_mm", e.target.value)}
+                    onBlur={() => handleEmbDraftCommit("satin_split_mm")}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") handleEmbDraftCommit("satin_split_mm");
+                    }}
+                  />
+                  <span className="setup-unit">{mmUnit}</span>
+                </div>
+              </label>
+
               <label className="setup-field full" htmlFor="emb-pal">
                 <span className="setup-label" title="Keep original layer hex colors or snap to DMC / Madeira thread charts">
                   Thread palette
@@ -1127,6 +1210,12 @@ export function InspectorPanel(props: InspectorPanelProps) {
                     </span>
                   </div>
                   <div className="emb-summary-item">
+                    <span>Satin</span>
+                    <span className="emb-summary-val">
+                      {(embroidery.stats.satin_stitches ?? 0).toLocaleString()}
+                    </span>
+                  </div>
+                  <div className="emb-summary-item">
                     <span>Blocks</span>
                     <span className="emb-summary-val">{embroidery.stats.color_blocks}</span>
                   </div>
@@ -1178,6 +1267,41 @@ export function InspectorPanel(props: InspectorPanelProps) {
                         </div>
                       );
                     })}
+                  </div>
+                )}
+                {onExportEmbroidery && result && (
+                  <div className="emb-dl-section">
+                    <div className="insp-subhead" style={{ marginTop: 8 }}>
+                      Machine Files
+                    </div>
+                    <div className="emb-dl-grid">
+                      {(
+                        [
+                          ["pes", "Brother"],
+                          ["dst", "Tajima"],
+                          ["jef", "Janome"],
+                          ["vp3", "Viking"],
+                          ["exp", "Melco"],
+                          ["xxx", "Singer"],
+                        ] as const
+                      ).map(([fmt, brand]) => {
+                        const url = embroidery.downloads[fmt] ?? result.downloads[fmt] ?? "";
+                        const stem = result.download_stem || "design";
+                        return (
+                          <button
+                            key={fmt}
+                            type="button"
+                            className="emb-dl-btn"
+                            disabled={!url || embroideryBusy}
+                            title={`Download ${brand} .${fmt.toUpperCase()}`}
+                            onClick={() => onExportEmbroidery(fmt, url, `${stem}.${fmt}`)}
+                          >
+                            <span className="emb-dl-ext">.{fmt.toUpperCase()}</span>
+                            <span className="emb-dl-brand">{brand}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </div>

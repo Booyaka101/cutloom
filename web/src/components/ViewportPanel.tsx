@@ -1075,7 +1075,7 @@ export function ViewportPanel({
           }
         >
           <span className="onboard-wf-title">Machine Embroidery</span>
-          <span className="onboard-wf-sub">Brother .PES &amp; Tajima .DST</span>
+          <span className="onboard-wf-sub">Auto-Satin · PES/DST/JEF/VP3/EXP/XXX</span>
         </button>
       </div>
 
@@ -1139,7 +1139,7 @@ export function ViewportPanel({
           <div className="empty-mat">
             <div className="empty-mat-title">Digitizing embroidery stitches...</div>
             <div className="empty-mat-sub">
-              Generating tatami fills, underlay, running perimeters, and PES/DST patterns.
+              Generating auto-satin columns, tatami fills, underlay, and multi-brand machine files.
             </div>
           </div>
         );
@@ -1165,16 +1165,19 @@ export function ViewportPanel({
             </div>
             <div className="empty-mat-sub">
               {noScoreOrFill
-                ? "Open artwork with filled shapes or open score strokes to generate PES/DST stitches."
-                : "Load an SVG or raster artwork to simulate thread stitches (fills, running, or bean) and export PES/DST."}
+                ? "Open artwork with filled shapes or open score strokes to generate embroidery stitches."
+                : "Load an SVG or raster artwork to simulate satin columns, tatami fills, and export PES/DST/JEF/VP3/EXP/XXX."}
             </div>
           </div>
         );
       }
       const st = embroidery.stats;
       const totalStitches = st.total_stitches ?? st.stitch_count ?? 0;
+      const satinStitches = st.satin_stitches ?? 0;
       const trims = st.trims ?? st.trim_count ?? 0;
       const estMin = st.est_minutes ?? st.estimated_minutes ?? 0;
+      const satinPart =
+        satinStitches > 0 ? `  ·  ${satinStitches.toLocaleString()} satin` : "";
       return (
         <div
           className="mat-stage"
@@ -1183,7 +1186,7 @@ export function ViewportPanel({
           }}
         >
           {renderMatSheet(
-            `Stitch Sim  ·  ${totalStitches.toLocaleString()} stitches  ·  ${st.color_blocks} blocks  ·  ${trims} trims  ·  max ${fmtDim(st.max_step_mm, unit)}${unit}  ·  ~${estMin.toFixed(1)} min`,
+            `Stitch Sim  ·  ${totalStitches.toLocaleString()} stitches${satinPart}  ·  ${st.color_blocks} blocks  ·  ${trims} trims  ·  max ${fmtDim(st.max_step_mm, unit)}${unit}  ·  ~${estMin.toFixed(1)} min`,
             <StitchCanvas
               preview={embroidery}
               widthPx={sheetW}

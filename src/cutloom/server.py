@@ -64,7 +64,9 @@ _ALLOWED_MODES = ("punch-through", "layered")
 _ALLOWED_TRACERS = ("auto", "classic", "centerline", "neural")
 _ALLOWED_ROTATIONS = (0, 90, 180, 270)
 _ALLOWED_SCORE_STITCH_TYPES = ("run", "bean")
+_ALLOWED_STITCH_MODES = ("auto", "tatami", "satin")
 _ALLOWED_EMB_PALETTES = ("none", "dmc", "madeira")
+_EMB_DOWNLOAD_KINDS = ("pes", "dst", "jef", "vp3", "exp", "xxx")
 _HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 _THUMBNAIL_CACHE: dict[str, str] = {}
 _ALLOWED_DOWNLOAD_KINDS = {
@@ -74,6 +76,10 @@ _ALLOWED_DOWNLOAD_KINDS = {
     "zip": ("pack.zip", "application/zip", "_pack.zip"),
     "pes": ("embroidery.pes", "application/octet-stream", ".pes"),
     "dst": ("embroidery.dst", "application/octet-stream", ".dst"),
+    "jef": ("embroidery.jef", "application/octet-stream", ".jef"),
+    "vp3": ("embroidery.vp3", "application/octet-stream", ".vp3"),
+    "exp": ("embroidery.exp", "application/octet-stream", ".exp"),
+    "xxx": ("embroidery.xxx", "application/octet-stream", ".xxx"),
 }
 _DEMO_CATALOG: tuple[dict[str, Any], ...] = (
     {
@@ -967,6 +973,9 @@ def _generate_embroidery_for_entry(
     pull_comp_mm: float = 0.0,
     lock_stitches: bool = True,
     score_stitch_type: str = "run",
+    stitch_mode: str = "auto",
+    satin_max_width_mm: float = 6.5,
+    satin_split_mm: float = 7.0,
     palette: str | None = None,
 ) -> dict[str, Any]:
     if not _embroidery_available():
@@ -1002,6 +1011,9 @@ def _generate_embroidery_for_entry(
         "pull_comp_mm": pull_comp_mm,
         "lock_stitches": lock_stitches,
         "score_stitch_type": score_stitch_type,
+        "stitch_mode": stitch_mode,
+        "satin_max_width_mm": satin_max_width_mm,
+        "satin_split_mm": satin_split_mm,
         "palette": eff_palette or "none",
     }
 
@@ -1021,6 +1033,9 @@ def _generate_embroidery_for_entry(
             lock_stitches=lock_stitches,
             score_paths=score_paths,
             score_stitch_type=score_stitch_type,
+            stitch_mode=stitch_mode,
+            satin_max_width_mm=satin_max_width_mm,
+            satin_split_mm=satin_split_mm,
             thread_palette=eff_palette,
         )
     except ValueError as exc:
@@ -1029,14 +1044,18 @@ def _generate_embroidery_for_entry(
         emb_result,
         pes_path=entry.job_dir / "embroidery.pes",
         dst_path=entry.job_dir / "embroidery.dst",
+        extra_paths={
+            fmt: entry.job_dir / f"embroidery.{fmt}"
+            for fmt in _EMB_DOWNLOAD_KINDS
+            if fmt not in ("pes", "dst")
+        },
     )
     entry.emb_result = emb_result
     preview = embroidery_preview_dict(emb_result)
     preview["palette"] = eff_palette or "none"
     preview["options"] = dict(entry.emb_options)
     preview["downloads"] = {
-        "pes": f"/api/download/{job_id}/pes",
-        "dst": f"/api/download/{job_id}/dst",
+        **{fmt: f"/api/download/{job_id}/{fmt}" for fmt in _EMB_DOWNLOAD_KINDS},
         "zip": f"/api/download/{job_id}/zip",
     }
     return preview
@@ -1074,8 +1093,7 @@ def _build_zip_bytes(
             ("cricut.svg", f"{entry.ascii_stem}_cut.svg"),
             ("output.dxf", f"{entry.ascii_stem}_cut.dxf"),
             ("report.json", "preflight_report.json"),
-            ("embroidery.pes", f"{entry.ascii_stem}.pes"),
-            ("embroidery.dst", f"{entry.ascii_stem}.dst"),
+            *((f"embroidery.{fmt}", f"{entry.ascii_stem}.{fmt}") for fmt in _EMB_DOWNLOAD_KINDS),
         ):
             p = entry.job_dir / fname
             if p.is_file():
@@ -1274,8 +1292,7 @@ def _run_cut_pipeline(
             "dxf": f"/api/download/{job_id}/dxf",
             "report": f"/api/download/{job_id}/report",
             "zip": f"/api/download/{job_id}/zip",
-            "pes": f"/api/download/{job_id}/pes",
-            "dst": f"/api/download/{job_id}/dst",
+            **{fmt: f"/api/download/{job_id}/{fmt}" for fmt in _EMB_DOWNLOAD_KINDS},
         },
         "diff": diff_payload,
         "diff_error": diff_error,
@@ -1498,7 +1515,7 @@ def create_app(
     dist_dir = (web_dist_dir or _DEFAULT_WEB_DIST).resolve()
     demos_path = (demo_dir or _DEFAULT_DEMO_DIR).resolve()
     store = _JobStore()
-    application = FastAPI(title="CutLoom API", version="0.2.0")
+    application = FastAPI(title="CutLoom API", version="0.4.0")
     application.state.job_store = store
 
     @application.get("/api/health")
@@ -1509,6 +1526,7 @@ def create_app(
             "classic_tracer": _classic_tracer_available(),
             "centerline_tracer": _centerline_tracer_available(),
             "embroidery": _embroidery_available(),
+            "embroidery_formats": list(_EMB_DOWNLOAD_KINDS),
         }
 
     @application.get("/api/palettes")
@@ -1678,6 +1696,9 @@ def create_app(
             "pull_comp_mm",
             "lock_stitches",
             "score_stitch_type",
+            "stitch_mode",
+            "satin_max_width_mm",
+            "satin_split_mm",
             "palette",
         }
         if job_id:
@@ -1702,6 +1723,12 @@ def create_app(
         pull_comp_mm = _parse_float(
             body.get("pull_comp_mm"), 0.0, name="pull_comp_mm", minimum=0.0, maximum=1.0
         )
+        satin_max_width_mm = _parse_float(
+            body.get("satin_max_width_mm"), 6.5, name="satin_max_width_mm", minimum=1.0, maximum=20.0
+        )
+        satin_split_mm = _parse_float(
+            body.get("satin_split_mm"), 7.0, name="satin_split_mm", minimum=2.0, maximum=11.5
+        )
         include_perimeter = _parse_bool(body.get("include_perimeter"), True)
         underlay = _parse_bool(body.get("underlay"), True)
         lock_stitches = _parse_bool(body.get("lock_stitches"), True)
@@ -1710,6 +1737,12 @@ def create_app(
             raise HTTPException(
                 status_code=400,
                 detail="Invalid 'score_stitch_type'. Expected 'run' or 'bean'.",
+            )
+        stitch_mode = str(body.get("stitch_mode") or "auto").strip().lower()
+        if stitch_mode not in _ALLOWED_STITCH_MODES:
+            raise HTTPException(
+                status_code=400,
+                detail="Invalid 'stitch_mode'. Expected 'auto', 'tatami', or 'satin'.",
             )
         pal_raw = body.get("palette")
         if pal_raw is None or str(pal_raw).strip().lower() in ("", "none", "null"):
@@ -1751,6 +1784,9 @@ def create_app(
             pull_comp_mm=pull_comp_mm,
             lock_stitches=lock_stitches,
             score_stitch_type=score_stitch_type,
+            stitch_mode=stitch_mode,
+            satin_max_width_mm=satin_max_width_mm,
+            satin_split_mm=satin_split_mm,
             palette=palette,
         )
         preview["job_id"] = job_id
@@ -2069,9 +2105,10 @@ def create_app(
         kind_l = kind.lower()
         spec = _ALLOWED_DOWNLOAD_KINDS.get(kind_l)
         if spec is None:
+            allowed_list = ", ".join(f"'{k}'" for k in _ALLOWED_DOWNLOAD_KINDS)
             raise HTTPException(
                 status_code=400,
-                detail="Invalid download kind. Use 'svg', 'dxf', 'report', 'zip', 'pes', or 'dst'.",
+                detail=f"Invalid download kind. Use {allowed_list}.",
             )
         filename, media_type, suffix = spec
         entry = store.get_entry(job_id)
@@ -2126,7 +2163,7 @@ def create_app(
                 export_lightburn_dxf, tiled, tmp_dxf, fit_curves=entry.fit_curves
             )
             file_path = tmp_dxf
-        elif kind_l in ("pes", "dst") and not file_path.is_file():
+        elif kind_l in _EMB_DOWNLOAD_KINDS and not file_path.is_file():
             saved = entry.emb_options or {}
             saved_pal = saved.get("palette")
             if saved_pal is None:
@@ -2147,6 +2184,9 @@ def create_app(
                 pull_comp_mm=float(saved.get("pull_comp_mm", 0.0)),
                 lock_stitches=bool(saved.get("lock_stitches", True)),
                 score_stitch_type=str(saved.get("score_stitch_type", "run")),
+                stitch_mode=str(saved.get("stitch_mode", "auto")),
+                satin_max_width_mm=float(saved.get("satin_max_width_mm", 6.5)),
+                satin_split_mm=float(saved.get("satin_split_mm", 7.0)),
                 palette=default_pal,
             )
 

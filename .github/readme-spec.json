@@ -2,13 +2,13 @@
   "title": "CutLoom",
   "repo_slug": "cutloom",
   "category": "CAM / EMBROIDERY",
-  "meta_right": "v0.3.0 BETA · CPU + GPU · AGPL-3.0",
+  "meta_right": "v0.4.0 BETA · CPU + GPU · AGPL-3.0",
   "tagline": "Local raster-to-vector, 2D CAM cut-prep, and embroidery studio for vinyl, laser, and stitch machines.",
   "schematic": "cad",
   "status": "beta",
   "metrics": [
     ["LANES", "Vinyl · Laser · Stitch"],
-    ["EXPORTS", "SVG · DXF · PES/DST"],
+    ["EXPORTS", "SVG · DXF · 6 Stitch Formats"],
     ["RUNTIME", "Local Web + CLI"],
     ["CHECKS", "Round-trip Verified"]
   ],
@@ -20,8 +20,8 @@
   "pipeline": [
     { "title": "Input", "lines": ["PNG / SVG assets", "CSS & font repair"] },
     { "title": "Trace & Prep", "lines": ["Classic / Centerline", "Booleans & kerf"], "accent": true },
-    { "title": "Digitize", "lines": ["Tatami fill & underlay", "Palettes & nesting"] },
-    { "title": "Export & Audit", "lines": ["mm SVG · AC1024 DXF", "PES / DST round-trip"] }
+    { "title": "Digitize", "lines": ["Auto-satin & tatami", "Underlay & split-satin"] },
+    { "title": "Export & Audit", "lines": ["mm SVG · AC1024 DXF", "6-format pyembroidery"] }
   ],
   "telemetry_chart": {
     "subtitle": "RTX 4090 · 1200x600 BADGE",
@@ -40,8 +40,8 @@
       { "kind": "out", "text": "cam prep: punched booleans, snapped 6 colors to Oracal 651 (CIEDE2000)" },
       { "kind": "ok", "text": "svg check: mm units, unique IDs, no clipPath/text/transform, resvg OK" },
       { "kind": "ok", "text": "dxf check: AC1024 ($INSUNITS=4 mm), 0 ezdxf audit errors" },
-      { "kind": "cmd", "text": "cutloom to-embroidery cut.svg --out-pes logo.pes --out-dst logo.dst --width-mm 90 --palette dmc" },
-      { "kind": "ok", "text": "pes/dst check: finite stitches, max_step_mm <= 12.1 mm, pyembroidery OK" }
+      { "kind": "cmd", "text": "cutloom to-embroidery cut.svg --pes logo.pes --dst logo.dst --jef logo.jef --width-mm 90 --palette dmc --stitch-mode auto" },
+      { "kind": "ok", "text": "embroidery check: auto-satin + tatami, max_step_mm <= 12.1 mm, pyembroidery OK" }
     ]
   },
   "telemetry": {

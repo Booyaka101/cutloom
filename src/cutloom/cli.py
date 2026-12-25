@@ -81,11 +81,42 @@ def _cut_options(fn: Any) -> Any:
     return fn
 
 
+def _embroidery_output_options(fn: Any) -> Any:
+    """Attach shared multi-format embroidery output and auto-satin flags."""
+    options = [
+        click.option("--pes", "out_pes", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Output Brother .PES embroidery path."),
+        click.option("--dst", "out_dst", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Output Tajima .DST embroidery path."),
+        click.option("--jef", "out_jef", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Output Janome .JEF embroidery path."),
+        click.option("--vp3", "out_vp3", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Output Husqvarna Viking / Pfaff .VP3 embroidery path."),
+        click.option("--exp", "out_exp", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Output Melco / Bernina .EXP embroidery path."),
+        click.option("--xxx", "out_xxx", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Output Singer .XXX embroidery path."),
+        click.option(
+            "--stitch-mode",
+            default="auto",
+            show_default=True,
+            type=click.Choice(["auto", "tatami", "satin"], case_sensitive=False),
+            help="Polygon stitch routing mode (auto routes narrow strokes to satin columns).",
+        ),
+        click.option(
+            "--satin-max-width",
+            "satin_max_width_mm",
+            default=6.5,
+            show_default=True,
+            type=float,
+            help="Maximum stroke width (mm) routed to satin columns in auto mode.",
+        ),
+    ]
+    for option in reversed(options):
+        fn = option(fn)
+    return fn
+
+
 def _embroidery_stats_dict(raw_stats: Any) -> dict[str, Any]:
     """Extract embroidery metrics from either a dict or EmbroideryStats dataclass/properties."""
     getter = raw_stats.get if isinstance(raw_stats, dict) else (lambda k, d=0: getattr(raw_stats, k, d))
     return {
         "total_stitches": int(getter("total_stitches", getter("stitch_count", 0))),
+        "satin_stitches": int(getter("satin_stitches", 0)),
         "color_blocks": int(getter("color_blocks", 0)),
         "trims": int(getter("trims", getter("trim_count", 0))),
         "max_step_mm": float(getter("max_step_mm", 0.0)),
@@ -93,17 +124,52 @@ def _embroidery_stats_dict(raw_stats: Any) -> dict[str, Any]:
     }
 
 
+def _collect_emb_paths(
+    *,
+    out_pes: Path | None = None,
+    out_dst: Path | None = None,
+    out_jef: Path | None = None,
+    out_vp3: Path | None = None,
+    out_exp: Path | None = None,
+    out_xxx: Path | None = None,
+) -> dict[str, Path]:
+    raw = {
+        "pes": out_pes,
+        "dst": out_dst,
+        "jef": out_jef,
+        "vp3": out_vp3,
+        "exp": out_exp,
+        "xxx": out_xxx,
+    }
+    return {fmt: path for fmt, path in raw.items() if path is not None}
+
+
 def _write_embroidery_outputs(
     cut_result: CutPrepResult,
     *,
-    out_pes: Path | None,
-    out_dst: Path | None,
+    out_pes: Path | None = None,
+    out_dst: Path | None = None,
+    out_jef: Path | None = None,
+    out_vp3: Path | None = None,
+    out_exp: Path | None = None,
+    out_xxx: Path | None = None,
     density_mm: float = 0.4,
     underlay: bool = True,
     pull_comp_mm: float = 0.0,
     score_stitch_type: str = "run",
+    stitch_mode: str = "auto",
+    satin_max_width_mm: float = 6.5,
+    satin_split_mm: float = 7.0,
 ) -> Any | None:
-    if out_pes is None and out_dst is None:
+    targets = _collect_emb_paths(
+        out_pes=out_pes,
+        out_dst=out_dst,
+        out_jef=out_jef,
+        out_vp3=out_vp3,
+        out_exp=out_exp,
+        out_xxx=out_xxx,
+    )
+    if not targets:
         return None
     try:
         from cutloom.embroidery import layers_to_embroidery, write_embroidery_files
@@ -124,14 +190,19 @@ def _write_embroidery_outputs(
             "pull_comp_mm": pull_comp_mm,
             "score_paths": score_paths,
             "score_stitch_type": score_stitch_type,
+            "stitch_mode": stitch_mode.lower(),
+            "satin_max_width_mm": satin_max_width_mm,
+            "satin_split_mm": satin_split_mm,
         },
     )
     emb_result = layers_to_embroidery(cut_result.layers, **emb_kwargs)
-    if out_pes is not None:
-        out_pes.parent.mkdir(parents=True, exist_ok=True)
-    if out_dst is not None:
-        out_dst.parent.mkdir(parents=True, exist_ok=True)
-    write_embroidery_files(emb_result, pes_path=out_pes, dst_path=out_dst)
+    extra = {fmt: path for fmt, path in targets.items() if fmt not in {"pes", "dst"}}
+    write_embroidery_files(
+        emb_result,
+        pes_path=targets.get("pes"),
+        dst_path=targets.get("dst"),
+        extra_paths=extra or None,
+    )
     return emb_result
 
 
@@ -144,6 +215,12 @@ def _write_outputs(
     report_path: Path | None,
     out_pes: Path | None = None,
     out_dst: Path | None = None,
+    out_jef: Path | None = None,
+    out_vp3: Path | None = None,
+    out_exp: Path | None = None,
+    out_xxx: Path | None = None,
+    stitch_mode: str = "auto",
+    satin_max_width_mm: float = 6.5,
     out_zip: Path | None = None,
     stem: str = "design",
     fit_curves: bool = True,
@@ -180,6 +257,12 @@ def _write_outputs(
         cut_result,
         out_pes=out_pes,
         out_dst=out_dst,
+        out_jef=out_jef,
+        out_vp3=out_vp3,
+        out_exp=out_exp,
+        out_xxx=out_xxx,
+        stitch_mode=stitch_mode,
+        satin_max_width_mm=satin_max_width_mm,
     )
     if emb_result is not None and hasattr(emb_result, "stats"):
         report["embroidery"] = _embroidery_stats_dict(emb_result.stats)
@@ -196,6 +279,9 @@ def _write_outputs(
                     cut_result.layers,
                     width_mm=cut_result.width_mm,
                     height_mm=cut_result.height_mm,
+                    score_paths=getattr(cut_result, "score_paths_mm", None) or (),
+                    stitch_mode=stitch_mode.lower(),
+                    satin_max_width_mm=satin_max_width_mm,
                 )
             except Exception:
                 emb_result = None
@@ -227,6 +313,10 @@ def _print_summary(
     report_path: Path | None,
     out_pes: Path | None = None,
     out_dst: Path | None = None,
+    out_jef: Path | None = None,
+    out_vp3: Path | None = None,
+    out_exp: Path | None = None,
+    out_xxx: Path | None = None,
     out_zip: Path | None = None,
 ) -> None:
     click.echo(
@@ -239,10 +329,15 @@ def _print_summary(
         click.echo(f"  SVG:    {out_svg}")
     if out_dxf is not None:
         click.echo(f"  DXF:    {out_dxf}")
-    if out_pes is not None:
-        click.echo(f"  PES:    {out_pes}")
-    if out_dst is not None:
-        click.echo(f"  DST:    {out_dst}")
+    for fmt, path in _collect_emb_paths(
+        out_pes=out_pes,
+        out_dst=out_dst,
+        out_jef=out_jef,
+        out_vp3=out_vp3,
+        out_exp=out_exp,
+        out_xxx=out_xxx,
+    ).items():
+        click.echo(f"  {fmt.upper() + ':':<7} {path}")
     if out_zip is not None:
         click.echo(f"  ZIP:    {out_zip}")
     if report_path is not None:
@@ -403,8 +498,7 @@ def main() -> None:
 @click.argument("svg_path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("--out-svg", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Output cut-ready SVG path.")
 @click.option("--out-dxf", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Output LightBurn R2010 DXF path.")
-@click.option("--pes", "out_pes", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Output Brother .PES embroidery path.")
-@click.option("--dst", "out_dst", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Output Tajima .DST embroidery path.")
+@_embroidery_output_options
 @click.option("--zip", "out_zip", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Output per-color layer pack .ZIP path.")
 @click.option("--report", "report_path", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Output preflight JSON report path.")
 @_cut_options
@@ -414,6 +508,12 @@ def prep_svg_cmd(
     out_dxf: Path | None,
     out_pes: Path | None,
     out_dst: Path | None,
+    out_jef: Path | None,
+    out_vp3: Path | None,
+    out_exp: Path | None,
+    out_xxx: Path | None,
+    stitch_mode: str,
+    satin_max_width_mm: float,
     out_zip: Path | None,
     report_path: Path | None,
     width_mm: float,
@@ -435,7 +535,10 @@ def prep_svg_cmd(
     gradient_bands: int,
     no_outline_text: bool,
 ) -> None:
-    if all(p is None for p in (out_svg, out_dxf, out_pes, out_dst, out_zip, report_path)):
+    if all(
+        p is None
+        for p in (out_svg, out_dxf, out_pes, out_dst, out_jef, out_vp3, out_exp, out_xxx, out_zip, report_path)
+    ):
         out_svg = svg_path.with_name(f"{svg_path.stem}_cut.svg")
 
     raw_svg = svg_path.read_text(encoding="utf-8")
@@ -465,6 +568,12 @@ def prep_svg_cmd(
         out_dxf=out_dxf,
         out_pes=out_pes,
         out_dst=out_dst,
+        out_jef=out_jef,
+        out_vp3=out_vp3,
+        out_exp=out_exp,
+        out_xxx=out_xxx,
+        stitch_mode=stitch_mode,
+        satin_max_width_mm=satin_max_width_mm,
         out_zip=out_zip,
         stem=svg_path.stem,
         report_path=report_path,
@@ -478,6 +587,10 @@ def prep_svg_cmd(
         out_dxf=out_dxf,
         out_pes=out_pes,
         out_dst=out_dst,
+        out_jef=out_jef,
+        out_vp3=out_vp3,
+        out_exp=out_exp,
+        out_xxx=out_xxx,
         out_zip=out_zip,
         report_path=report_path,
     )
@@ -487,8 +600,7 @@ def prep_svg_cmd(
 @click.argument("image_path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("--out-svg", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Output cut-ready SVG path.")
 @click.option("--out-dxf", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Output LightBurn R2010 DXF path.")
-@click.option("--pes", "out_pes", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Output Brother .PES embroidery path.")
-@click.option("--dst", "out_dst", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Output Tajima .DST embroidery path.")
+@_embroidery_output_options
 @click.option("--zip", "out_zip", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Output per-color layer pack .ZIP path.")
 @click.option("--report", "report_path", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Output preflight JSON report path.")
 @click.option(
@@ -507,6 +619,12 @@ def convert_cmd(
     out_dxf: Path | None,
     out_pes: Path | None,
     out_dst: Path | None,
+    out_jef: Path | None,
+    out_vp3: Path | None,
+    out_exp: Path | None,
+    out_xxx: Path | None,
+    stitch_mode: str,
+    satin_max_width_mm: float,
     out_zip: Path | None,
     report_path: Path | None,
     tracer: str,
@@ -531,7 +649,10 @@ def convert_cmd(
     gradient_bands: int,
     no_outline_text: bool,
 ) -> None:
-    if all(p is None for p in (out_svg, out_dxf, out_pes, out_dst, out_zip, report_path)):
+    if all(
+        p is None
+        for p in (out_svg, out_dxf, out_pes, out_dst, out_jef, out_vp3, out_exp, out_xxx, out_zip, report_path)
+    ):
         out_svg = image_path.with_name(f"{image_path.stem}_cut.svg")
 
     def _progress(_stage: str, _frac: float, message: str) -> None:
@@ -591,6 +712,12 @@ def convert_cmd(
         out_dxf=out_dxf,
         out_pes=out_pes,
         out_dst=out_dst,
+        out_jef=out_jef,
+        out_vp3=out_vp3,
+        out_exp=out_exp,
+        out_xxx=out_xxx,
+        stitch_mode=stitch_mode,
+        satin_max_width_mm=satin_max_width_mm,
         out_zip=out_zip,
         stem=image_path.stem,
         report_path=report_path,
@@ -605,6 +732,10 @@ def convert_cmd(
         out_dxf=out_dxf,
         out_pes=out_pes,
         out_dst=out_dst,
+        out_jef=out_jef,
+        out_vp3=out_vp3,
+        out_exp=out_exp,
+        out_xxx=out_xxx,
         out_zip=out_zip,
         report_path=report_path,
     )
@@ -615,10 +746,10 @@ def convert_cmd(
         )
 
 
-@main.command("to-embroidery", help="Convert an SVG directly into Brother .PES and/or Tajima .DST stitch files.")
+@main.command("to-embroidery", help="Convert an SVG directly into .PES, .DST, .JEF, .VP3, .EXP, and/or .XXX stitch files.")
 @click.argument("svg_path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
-@click.option("--pes", "out_pes", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Output Brother .PES file path.")
-@click.option("--dst", "out_dst", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Output Tajima .DST file path.")
+@_embroidery_output_options
+@click.option("--satin-split", "satin_split_mm", default=7.0, show_default=True, type=float, help="Split satin stitches wider than this threshold (mm).")
 @click.option("--width-mm", default=80.0, show_default=True, type=float, help="Target embroidery width in millimeters.")
 @click.option(
     "--palette",
@@ -627,8 +758,8 @@ def convert_cmd(
     type=click.Choice(["dmc", "madeira", "none"], case_sensitive=False),
     help="Thread swatch palette for color snapping.",
 )
-@click.option("--density", default=0.4, show_default=True, type=float, help="Fill stitch row spacing in mm.")
-@click.option("--underlay/--no-underlay", default=True, show_default=True, help="Add edge-run and coarse zig underlay under fills.")
+@click.option("--density", default=0.4, show_default=True, type=float, help="Fill/satin stitch row spacing in mm.")
+@click.option("--underlay/--no-underlay", default=True, show_default=True, help="Add stabilizing underlay under fills and satin columns.")
 @click.option("--pull-comp", default=0.0, show_default=True, type=float, help="Fabric pull compensation in mm.")
 @click.option(
     "--score-stitch-type",
@@ -645,6 +776,13 @@ def to_embroidery_cmd(
     svg_path: Path,
     out_pes: Path | None,
     out_dst: Path | None,
+    out_jef: Path | None,
+    out_vp3: Path | None,
+    out_exp: Path | None,
+    out_xxx: Path | None,
+    stitch_mode: str,
+    satin_max_width_mm: float,
+    satin_split_mm: float,
     width_mm: float,
     palette: str,
     density: float,
@@ -656,7 +794,14 @@ def to_embroidery_cmd(
     num_colors: int | None,
     strip_bg: bool,
 ) -> None:
-    if out_pes is None and out_dst is None:
+    if not _collect_emb_paths(
+        out_pes=out_pes,
+        out_dst=out_dst,
+        out_jef=out_jef,
+        out_vp3=out_vp3,
+        out_exp=out_exp,
+        out_xxx=out_xxx,
+    ):
         out_pes = svg_path.with_suffix(".pes")
 
     try:
@@ -688,27 +833,40 @@ def to_embroidery_cmd(
             cut_result,
             out_pes=out_pes,
             out_dst=out_dst,
+            out_jef=out_jef,
+            out_vp3=out_vp3,
+            out_exp=out_exp,
+            out_xxx=out_xxx,
             density_mm=density,
             underlay=underlay,
             pull_comp_mm=pull_comp,
             score_stitch_type=score_stitch_type.lower(),
+            stitch_mode=stitch_mode,
+            satin_max_width_mm=satin_max_width_mm,
+            satin_split_mm=satin_split_mm,
         )
     except click.ClickException:
         raise
     except (ValueError, OSError, RuntimeError) as exc:
         raise click.ClickException(f"Failed to embroider {svg_path.name}: {exc}") from exc
     stats = _embroidery_stats_dict(emb_result.stats)
+    satin_part = f" ({stats['satin_stitches']} satin)" if stats["satin_stitches"] > 0 else ""
     click.echo(
-        f"[OK] {svg_path.name}: {stats['total_stitches']} stitches | "
+        f"[OK] {svg_path.name}: {stats['total_stitches']} stitches{satin_part} | "
         f"{stats['color_blocks']} colors | "
         f"{stats['trims']} trims | "
         f"max_step={stats['max_step_mm']:.2f} mm | "
         f"est={stats['est_minutes']:.1f} min"
     )
-    if out_pes is not None:
-        click.echo(f"  PES: {out_pes}")
-    if out_dst is not None:
-        click.echo(f"  DST: {out_dst}")
+    for fmt, path in _collect_emb_paths(
+        out_pes=out_pes,
+        out_dst=out_dst,
+        out_jef=out_jef,
+        out_vp3=out_vp3,
+        out_exp=out_exp,
+        out_xxx=out_xxx,
+    ).items():
+        click.echo(f"  {fmt.upper()}: {path}")
 
 
 @main.command("batch", help="Process all SVG and raster files in INPUT_DIR into OUT_DIR.")
@@ -726,6 +884,25 @@ def to_embroidery_cmd(
 @click.option("--dxf", is_flag=True, help="Also export LightBurn DXF files.")
 @click.option("--pes", is_flag=True, help="Also export Brother .PES embroidery files.")
 @click.option("--dst", is_flag=True, help="Also export Tajima .DST embroidery files.")
+@click.option("--jef", is_flag=True, help="Also export Janome .JEF embroidery files.")
+@click.option("--vp3", is_flag=True, help="Also export Husqvarna Viking / Pfaff .VP3 embroidery files.")
+@click.option("--exp", is_flag=True, help="Also export Melco / Bernina .EXP embroidery files.")
+@click.option("--xxx", is_flag=True, help="Also export Singer .XXX embroidery files.")
+@click.option(
+    "--stitch-mode",
+    default="auto",
+    show_default=True,
+    type=click.Choice(["auto", "tatami", "satin"], case_sensitive=False),
+    help="Polygon stitch routing mode for embroidery exports.",
+)
+@click.option(
+    "--satin-max-width",
+    "satin_max_width_mm",
+    default=6.5,
+    show_default=True,
+    type=float,
+    help="Maximum stroke width (mm) routed to satin columns in auto mode.",
+)
 @click.option("--zip", "write_zip", is_flag=True, help="Also export per-color layer pack .ZIP files.")
 @click.option("--report", "write_report", is_flag=True, help="Also export preflight JSON reports.")
 @_cut_options
@@ -738,6 +915,12 @@ def batch_cmd(
     dxf: bool,
     pes: bool,
     dst: bool,
+    jef: bool,
+    vp3: bool,
+    exp: bool,
+    xxx: bool,
+    stitch_mode: str,
+    satin_max_width_mm: float,
     write_zip: bool,
     write_report: bool,
     width_mm: float,
@@ -776,6 +959,10 @@ def batch_cmd(
         out_dxf = (out_dir / f"{src.stem}_cut.dxf") if dxf else None
         out_pes = (out_dir / f"{src.stem}.pes") if pes else None
         out_dst = (out_dir / f"{src.stem}.dst") if dst else None
+        out_jef = (out_dir / f"{src.stem}.jef") if jef else None
+        out_vp3 = (out_dir / f"{src.stem}.vp3") if vp3 else None
+        out_exp = (out_dir / f"{src.stem}.exp") if exp else None
+        out_xxx = (out_dir / f"{src.stem}.xxx") if xxx else None
         out_zip = (out_dir / f"{src.stem}_pack.zip") if write_zip else None
         out_report = (out_dir / f"{src.stem}_report.json") if write_report else None
         try:
@@ -842,6 +1029,12 @@ def batch_cmd(
                 out_dxf=out_dxf,
                 out_pes=out_pes,
                 out_dst=out_dst,
+                out_jef=out_jef,
+                out_vp3=out_vp3,
+                out_exp=out_exp,
+                out_xxx=out_xxx,
+                stitch_mode=stitch_mode,
+                satin_max_width_mm=satin_max_width_mm,
                 out_zip=out_zip,
                 stem=src.stem,
                 report_path=out_report,
@@ -856,6 +1049,10 @@ def batch_cmd(
                 out_dxf=out_dxf,
                 out_pes=out_pes,
                 out_dst=out_dst,
+                out_jef=out_jef,
+                out_vp3=out_vp3,
+                out_exp=out_exp,
+                out_xxx=out_xxx,
                 out_zip=out_zip,
                 report_path=out_report,
             )
@@ -907,8 +1104,10 @@ def doctor_cmd() -> None:
         ("resvg_py", "resvg-py", "pip install resvg-py"),
         ("svgpathtools", "svgpathtools", "pip install svgpathtools"),
         ("shapely", "shapely", 'pip install "shapely>=2.0"'),
+        ("scipy", "scipy", "pip install scipy"),
         ("skimage", "scikit-image", "pip install scikit-image"),
         ("ezdxf", "ezdxf", "pip install ezdxf"),
+        ("pyembroidery", "pyembroidery", "pip install pyembroidery"),
         ("fastapi", "fastapi", "pip install fastapi"),
         ("uvicorn", "uvicorn", "pip install uvicorn"),
         ("multipart", "python-multipart", "pip install python-multipart"),
