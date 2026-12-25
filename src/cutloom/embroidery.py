@@ -1,24 +1,44 @@
-"""Embroidery digitizer v2: underlay, pull comp, lock stitches, score paths, and PES/DST export."""
+"""Embroidery digitizer: auto-satin columns, tatami fill, underlay, pull comp, lock stitches, and multi-format export."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 import math
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pyembroidery
+from scipy.ndimage import distance_transform_edt
 from shapely.affinity import rotate as shp_rotate
-from shapely.geometry import GeometryCollection, LineString, MultiLineString, Polygon
+from shapely.geometry import GeometryCollection, LineString, MultiLineString, Point, Polygon
+from skimage.draw import polygon as draw_polygon
+from skimage.morphology import skeletonize
 
 from cutloom.cam.cutprep import CutLayer, CutPrepResult, prepare_cut
 from cutloom.cam.palettes import snap_color_to_palette
+from cutloom.inference.classic_trace import _trace_skeleton_chains
 
 # pyembroidery uses 0.1 mm internal units; hardware limits jump/stitch steps <= 12.1 mm.
 UNITS_PER_MM = 10.0
 HARD_MAX_STEP_MM = 11.5
 _MIN_UNDERLAY_AREA_MM2 = 2.0
+_SATIN_RASTER_PX_MM = 0.2
+_SATIN_MIN_AUTO_WIDTH_MM = 1.0
+_SATIN_CONTOUR_UNDERLAY_MIN_MM = 3.0
+_SATIN_SHORT_STITCH_RATIO = 0.35
+
+EMBROIDERY_FORMATS: tuple[str, ...] = ("pes", "dst", "jef", "vp3", "exp", "xxx")
+_EMBROIDERY_WRITERS: dict[str, Callable[[pyembroidery.EmbPattern, str], None]] = {
+    "pes": pyembroidery.write_pes,
+    "dst": pyembroidery.write_dst,
+    "jef": pyembroidery.write_jef,
+    "vp3": pyembroidery.write_vp3,
+    "exp": pyembroidery.write_exp,
+    "xxx": pyembroidery.write_xxx,
+}
+_VALID_STITCH_MODES = frozenset({"auto", "tatami", "satin"})
 
 
 @dataclass(frozen=True)
@@ -46,6 +66,7 @@ class EmbroideryStats:
     height_mm: float
     estimated_minutes: float
     underlay_stitches: int = 0
+    satin_stitches: int = 0
     travel_distance_mm: float = 0.0
 
     @property
@@ -488,6 +509,607 @@ def _tatami_polygon_stitches(
     return cmds, cur_pos
 
 
+@dataclass(frozen=True)
+class _PolygonSkeleton:
+    """Local raster EDT + skeleton data for stroke-width routing and satin columns."""
+
+    skel: np.ndarray
+    dt_px: np.ndarray
+    px_mm: float
+    minx: float
+    miny: float
+    pad: int
+    p90_width_mm: float
+    median_width_mm: float
+
+    def radius_mm_at(self, x_mm: float, y_mm: float) -> float:
+        h, w = self.dt_px.shape
+        col = int(round((x_mm - self.minx) / self.px_mm + self.pad - 0.5))
+        row = int(round((y_mm - self.miny) / self.px_mm + self.pad - 0.5))
+        col = max(0, min(w - 1, col))
+        row = max(0, min(h - 1, row))
+        val = float(self.dt_px[row, col])
+        if val <= 0.5:
+            # Sample 3x3 neighborhood when rounding lands just outside the mask.
+            r0, r1 = max(0, row - 1), min(h, row + 2)
+            c0, c1 = max(0, col - 1), min(w, col + 2)
+            val = float(self.dt_px[r0:r1, c0:c1].max())
+        return max(0.0, val - 0.5) * self.px_mm
+
+    def is_leaf_pixel(self, cx_px: float, ry_px: float) -> bool:
+        h, w = self.skel.shape
+        col = int(round(cx_px - 0.5))
+        row = int(round(ry_px - 0.5))
+        if row < 0 or row >= h or col < 0 or col >= w or not self.skel[row, col]:
+            return False
+        r0, r1 = max(0, row - 1), min(h, row + 2)
+        c0, c1 = max(0, col - 1), min(w, col + 2)
+        # 8-connected neighbors excluding self.
+        return int(self.skel[r0:r1, c0:c1].sum()) - 1 == 1
+
+
+def _analyze_polygon_skeleton(
+    poly: Polygon,
+    px_mm: float = _SATIN_RASTER_PX_MM,
+) -> _PolygonSkeleton | None:
+    """Rasterize ``poly`` at ~0.2 mm/px, compute EDT stroke widths, and extract its skeleton."""
+    minx, miny, maxx, maxy = poly.bounds
+    span_w = maxx - minx
+    span_h = maxy - miny
+    if span_w < 0.3 or span_h < 0.3 or poly.area < 0.25:
+        return None
+
+    # Cap max raster side at 1200 px to keep memory bounded on large banners.
+    eff_px = max(px_mm, max(span_w, span_h) / 1200.0)
+    pad = 2
+    w_px = int(math.ceil(span_w / eff_px)) + 2 * pad
+    h_px = int(math.ceil(span_h / eff_px)) + 2 * pad
+    if w_px < 5 or h_px < 5:
+        return None
+
+    mask = np.zeros((h_px, w_px), dtype=bool)
+
+    def _ring_rc(coords: Sequence[tuple[float, float]]) -> tuple[np.ndarray, np.ndarray]:
+        arr = np.asarray(coords, dtype=np.float64)
+        rs = (arr[:, 1] - miny) / eff_px + pad - 0.5
+        cs = (arr[:, 0] - minx) / eff_px + pad - 0.5
+        return rs, cs
+
+    rr, cc = draw_polygon(*_ring_rc(list(poly.exterior.coords)), shape=mask.shape)
+    mask[rr, cc] = True
+    for interior in poly.interiors:
+        rr_h, cc_h = draw_polygon(*_ring_rc(list(interior.coords)), shape=mask.shape)
+        mask[rr_h, cc_h] = False
+
+    if not np.any(mask):
+        return None
+
+    dt_px = distance_transform_edt(mask)
+    skel = skeletonize(mask)
+    if not np.any(skel):
+        return None
+
+    skel_widths = 2.0 * np.maximum(0.0, dt_px[skel] - 0.5) * eff_px
+    return _PolygonSkeleton(
+        skel=skel,
+        dt_px=dt_px,
+        px_mm=eff_px,
+        minx=minx,
+        miny=miny,
+        pad=pad,
+        p90_width_mm=float(np.percentile(skel_widths, 90)),
+        median_width_mm=float(np.median(skel_widths)),
+    )
+
+
+def _smooth_polyline(
+    pts: list[tuple[float, float]],
+    *,
+    closed: bool,
+    iterations: int = 2,
+) -> list[tuple[float, float]]:
+    """Apply light Laplacian smoothing to remove 8-connected pixel stair-stepping."""
+    n = len(pts)
+    if n < 3:
+        return list(pts)
+    cur = list(pts)
+    for _ in range(iterations):
+        nxt: list[tuple[float, float]] = []
+        for i in range(n):
+            if not closed and (i == 0 or i == n - 1):
+                nxt.append(cur[i])
+                continue
+            p_prev = cur[(i - 1) % n]
+            p_cur = cur[i]
+            p_next = cur[(i + 1) % n]
+            nxt.append((
+                0.25 * p_prev[0] + 0.5 * p_cur[0] + 0.25 * p_next[0],
+                0.25 * p_prev[1] + 0.5 * p_cur[1] + 0.25 * p_next[1],
+            ))
+        cur = nxt
+    return cur
+
+
+def _extract_linestrings(geom: Any) -> list[LineString]:
+    if geom.is_empty:
+        return []
+    if isinstance(geom, LineString):
+        return [geom]
+    if isinstance(geom, (MultiLineString, GeometryCollection)):
+        out: list[LineString] = []
+        for sub in geom.geoms:
+            out.extend(_extract_linestrings(sub))
+        return out
+    return []
+
+
+def _extend_leaf_endpoint(
+    pts: list[tuple[float, float]],
+    rail_poly: Polygon,
+    local_radius_mm: float,
+    *,
+    at_start: bool,
+) -> list[tuple[float, float]]:
+    """Extend a free skeleton leaf endpoint along its outward tangent toward the flat endcap."""
+    if len(pts) < 2 or local_radius_mm <= 0.15:
+        return pts
+    span_idx = min(4, len(pts) - 1)
+    if at_start:
+        p_end = pts[0]
+        p_ref = pts[span_idx]
+    else:
+        p_end = pts[-1]
+        p_ref = pts[-1 - span_idx]
+    dx = p_end[0] - p_ref[0]
+    dy = p_end[1] - p_ref[1]
+    norm = math.hypot(dx, dy)
+    if norm <= 1e-6:
+        return pts
+    ux, uy = dx / norm, dy / norm
+    max_ext = max(0.3, local_radius_mm * 1.15)
+    ray = LineString([p_end, (p_end[0] + ux * max_ext, p_end[1] + uy * max_ext)])
+    segs = _extract_linestrings(rail_poly.intersection(ray))
+    if not segs:
+        return pts
+    end_pt = Point(p_end)
+    best = min(segs, key=lambda s: s.distance(end_pt))
+    if best.distance(end_pt) > 0.35:
+        return pts
+    # Stop 0.12 mm short of the cap edge so the terminal normal intersects cleanly.
+    ext_dist = max(0.0, best.length - 0.12)
+    if ext_dist < 0.15:
+        return pts
+    new_end = (p_end[0] + ux * ext_dist, p_end[1] + uy * ext_dist)
+    return [new_end, *pts] if at_start else [*pts, new_end]
+
+
+def _order_satin_branches(
+    branches: list[tuple[list[tuple[float, float]], bool]],
+    start_pos: tuple[float, float] | None,
+) -> list[tuple[list[tuple[float, float]], bool]]:
+    """Order skeleton branches greedily by nearest endpoint, flipping open branches when closer."""
+    if len(branches) <= 1:
+        return list(branches)
+    remaining = list(branches)
+    ordered: list[tuple[list[tuple[float, float]], bool]] = []
+    cur = start_pos
+
+    while remaining:
+        if cur is None:
+            idx = min(
+                range(len(remaining)),
+                key=lambda i: (remaining[i][0][0][0] + remaining[i][0][0][1]),
+            )
+            pts, closed = remaining.pop(idx)
+            ordered.append((pts, closed))
+            cur = pts[-1]
+            continue
+
+        best_i = 0
+        best_rev = False
+        best_d = float("inf")
+        for bi, (pts, closed) in enumerate(remaining):
+            d_head = math.hypot(pts[0][0] - cur[0], pts[0][1] - cur[1])
+            if d_head < best_d:
+                best_d = d_head
+                best_i = bi
+                best_rev = False
+            if not closed:
+                d_tail = math.hypot(pts[-1][0] - cur[0], pts[-1][1] - cur[1])
+                if d_tail < best_d:
+                    best_d = d_tail
+                    best_i = bi
+                    best_rev = True
+        pts, closed = remaining.pop(best_i)
+        if best_rev and not closed:
+            pts = list(reversed(pts))
+        ordered.append((pts, closed))
+        cur = pts[-1]
+    return ordered
+
+
+def _sample_branch_rungs(
+    pts: list[tuple[float, float]],
+    closed: bool,
+    rail_poly: Polygon,
+    analysis: _PolygonSkeleton,
+    row_spacing_mm: float,
+    pull_comp_mm: float,
+    max_rung_mm: float,
+) -> list[tuple[tuple[float, float], tuple[float, float], tuple[float, float]]]:
+    """Step along a skeleton branch and intersect smoothed normals with ``rail_poly``."""
+    ring_pts = [*pts, pts[0]] if closed and pts[0] != pts[-1] else pts
+    line = LineString(ring_pts)
+    total_len = float(line.length)
+    if total_len < row_spacing_mm * 0.5:
+        return []
+
+    n_steps = max(2, int(round(total_len / row_spacing_mm)))
+    if closed:
+        n_steps = max(6, n_steps)
+        centers = [
+            (float(p.x), float(p.y))
+            for i in range(n_steps)
+            for p in (line.interpolate((i / n_steps) * total_len),)
+        ]
+    else:
+        centers = [
+            (float(p.x), float(p.y))
+            for i in range(n_steps + 1)
+            for p in (line.interpolate((i / n_steps) * total_len),)
+        ]
+
+    n = len(centers)
+    win = 2 if n >= 5 else 1
+    rungs: list[tuple[tuple[float, float], tuple[float, float], tuple[float, float]]] = []
+
+    for i, c in enumerate(centers):
+        if closed:
+            p_prev = centers[(i - win) % n]
+            p_next = centers[(i + win) % n]
+        else:
+            p_prev = centers[max(0, i - win)]
+            p_next = centers[min(n - 1, i + win)]
+        tx = p_next[0] - p_prev[0]
+        ty = p_next[1] - p_prev[1]
+        tnorm = math.hypot(tx, ty)
+        if tnorm <= 1e-6:
+            continue
+        nx, ny = -ty / tnorm, tx / tnorm
+
+        # Bound probe length by local EDT radius so normals at L/T corners never shoot down adjacent arms.
+        local_r = analysis.radius_mm_at(c[0], c[1])
+        probe_half = min(
+            max_rung_mm * 0.65,
+            max(local_r * 1.65 + pull_comp_mm + 0.35, 0.9),
+        )
+        probe = LineString([
+            (c[0] - nx * probe_half, c[1] - ny * probe_half),
+            (c[0] + nx * probe_half, c[1] + ny * probe_half),
+        ])
+        segs = _extract_linestrings(rail_poly.intersection(probe))
+        if not segs:
+            continue
+        cpt = Point(c)
+        best = min(segs, key=lambda s: s.distance(cpt))
+        if best.distance(cpt) > max(0.6, local_r + pull_comp_mm + 0.25):
+            continue
+        coords = list(best.coords)
+        if len(coords) < 2:
+            continue
+        a = (float(coords[0][0]), float(coords[0][1]))
+        b = (float(coords[-1][0]), float(coords[-1][1]))
+        proj_a = (a[0] - c[0]) * nx + (a[1] - c[1]) * ny
+        proj_b = (b[0] - c[0]) * nx + (b[1] - c[1]) * ny
+        left_pt, right_pt = (a, b) if proj_a <= proj_b else (b, a)
+        rung_w = math.hypot(right_pt[0] - left_pt[0], right_pt[1] - left_pt[1])
+        if rung_w < 0.35 or rung_w > max_rung_mm:
+            continue
+        rungs.append((c, left_pt, right_pt))
+
+    if closed and len(rungs) >= 3:
+        rungs.append(rungs[0])
+    return rungs
+
+
+def _apply_corner_short_stitch(
+    rungs: list[tuple[tuple[float, float], tuple[float, float], tuple[float, float]]],
+    row_spacing_mm: float,
+) -> list[tuple[tuple[float, float], tuple[float, float], tuple[float, float]]]:
+    """Inset crowded inner-rail points on tight curves/corners to prevent thread buildup."""
+    if len(rungs) < 3:
+        return list(rungs)
+
+    thresh = _SATIN_SHORT_STITCH_RATIO * row_spacing_mm
+    insets = (0.32, 0.50)
+    adjusted: list[tuple[tuple[float, float], tuple[float, float], tuple[float, float]]] = [rungs[0]]
+    last_full_l = rungs[0][1]
+    last_full_r = rungs[0][2]
+    crowd_l = 0
+    crowd_r = 0
+
+    for c, l_pt, r_pt in rungs[1:]:
+        dl = math.hypot(l_pt[0] - last_full_l[0], l_pt[1] - last_full_l[1])
+        dr = math.hypot(r_pt[0] - last_full_r[0], r_pt[1] - last_full_r[1])
+        out_l, out_r = l_pt, r_pt
+
+        if dl < thresh and dl <= dr:
+            crowd_l += 1
+            crowd_r = 0
+            # Inset 2 of every 3 crowded rungs, anchoring every 3rd on the inner rail.
+            if crowd_l % 3 != 0:
+                frac = insets[(crowd_l % 3) - 1]
+                out_l = (
+                    l_pt[0] + (r_pt[0] - l_pt[0]) * frac,
+                    l_pt[1] + (r_pt[1] - l_pt[1]) * frac,
+                )
+            else:
+                last_full_l = l_pt
+            last_full_r = r_pt
+        elif dr < thresh and dr < dl:
+            crowd_r += 1
+            crowd_l = 0
+            if crowd_r % 3 != 0:
+                frac = insets[(crowd_r % 3) - 1]
+                out_r = (
+                    r_pt[0] + (l_pt[0] - r_pt[0]) * frac,
+                    r_pt[1] + (l_pt[1] - r_pt[1]) * frac,
+                )
+            else:
+                last_full_r = r_pt
+            last_full_l = l_pt
+        else:
+            crowd_l = 0
+            crowd_r = 0
+            last_full_l = l_pt
+            last_full_r = r_pt
+
+        adjusted.append((c, out_l, out_r))
+    return adjusted
+
+
+def _resample_polyline(
+    pts: list[tuple[float, float]],
+    step_mm: float,
+) -> list[tuple[float, float]]:
+    """Resample a dense polyline to uniform ``step_mm`` segments for clean running underlay."""
+    if len(pts) < 2:
+        return list(pts)
+    line = LineString(pts)
+    total_len = float(line.length)
+    if total_len <= step_mm:
+        return [pts[0], pts[-1]]
+    n = max(2, int(math.ceil(total_len / step_mm)))
+    return [
+        (float(p.x), float(p.y))
+        for i in range(n + 1)
+        for p in (line.interpolate((i / n) * total_len),)
+    ]
+
+
+def _split_satin_segment(
+    p0: tuple[float, float],
+    p1: tuple[float, float],
+    satin_split_mm: float,
+    pass_idx: int,
+) -> list[tuple[float, float]]:
+    """Subdivide a wide satin crossing with staggered split-satin midpoints <= satin_split_mm."""
+    dx = p1[0] - p0[0]
+    dy = p1[1] - p0[1]
+    dist = math.hypot(dx, dy)
+    if dist < 1e-4:
+        return []
+    # Leave a 0.15 mm margin so 0.1 mm unit rounding never pushes a split stitch past the cap.
+    max_seg = max(0.5, min(satin_split_mm, HARD_MAX_STEP_MM) - 0.15)
+    if dist <= max_seg:
+        return [p1]
+
+    k = max(2, int(math.ceil(dist / max_seg)))
+    base_step = 1.0 / k
+    # Stagger interior needle drops across 3 phases while keeping every sub-segment <= max_seg.
+    max_shift = max(0.0, min(0.14, (max_seg / dist) - base_step - 0.01))
+    phase_sign = (-1.0, 1.0, 0.0)[pass_idx % 3]
+    shift = phase_sign * max_shift
+
+    pts: list[tuple[float, float]] = []
+    for j in range(1, k):
+        t = j * base_step + shift
+        t = max(0.05, min(0.95, t))
+        pts.append((p0[0] + dx * t, p0[1] + dy * t))
+    pts.append(p1)
+    return pts
+
+
+def _satin_polygon_stitches(
+    poly: Polygon,
+    row_spacing_mm: float,
+    stitch_length_mm: float,
+    trim_jump_mm: float,
+    *,
+    underlay: bool = True,
+    pull_comp_mm: float = 0.0,
+    lock_stitches: bool = True,
+    satin_split_mm: float = 7.0,
+    max_rung_mm: float = 14.0,
+    start_pos: tuple[float, float] | None = None,
+    analysis: _PolygonSkeleton | None = None,
+) -> tuple[list[tuple[float, float, str, str]], tuple[float, float] | None]:
+    """Digitize a stroke-like polygon into satin columns with underlay, corner relief, and split-satin."""
+    skel_info = analysis if analysis is not None else _analyze_polygon_skeleton(poly)
+    if skel_info is None:
+        return [], start_pos
+
+    if pull_comp_mm > 0.0:
+        buffered = poly.buffer(pull_comp_mm, join_style="round", quad_segs=16)
+        rail_poly = buffered if isinstance(buffered, Polygon) and buffered.area > 0.05 else poly
+    else:
+        rail_poly = poly
+
+    raw_chains = _trace_skeleton_chains(skel_info.skel)
+    if not raw_chains:
+        return [], start_pos
+
+    min_branch_mm = max(0.5, row_spacing_mm * 1.2)
+    branches: list[tuple[list[tuple[float, float]], bool]] = []
+    for pts_px, is_closed in raw_chains:
+        if len(pts_px) < 3:
+            continue
+        pts_mm = [
+            (
+                skel_info.minx + (cx - skel_info.pad) * skel_info.px_mm,
+                skel_info.miny + (ry - skel_info.pad) * skel_info.px_mm,
+            )
+            for cx, ry in pts_px
+        ]
+        if LineString(pts_mm).length < min_branch_mm:
+            continue
+        smoothed = _smooth_polyline(pts_mm, closed=is_closed, iterations=2)
+        if not is_closed:
+            if skel_info.is_leaf_pixel(pts_px[0][0], pts_px[0][1]):
+                smoothed = _extend_leaf_endpoint(
+                    smoothed, rail_poly, skel_info.radius_mm_at(*smoothed[0]), at_start=True
+                )
+            if skel_info.is_leaf_pixel(pts_px[-1][0], pts_px[-1][1]):
+                smoothed = _extend_leaf_endpoint(
+                    smoothed, rail_poly, skel_info.radius_mm_at(*smoothed[-1]), at_start=False
+                )
+        branches.append((smoothed, is_closed))
+
+    if not branches:
+        return [], start_pos
+
+    ordered_branches = _order_satin_branches(branches, start_pos)
+    cmds: list[tuple[float, float, str, str]] = []
+    cur_pos = start_pos
+    underlay_step = min(2.5, stitch_length_mm)
+    underlay_trim_mm = max(trim_jump_mm, 12.0)
+
+    for b_idx, (pts_mm, is_closed) in enumerate(ordered_branches):
+        raw_rungs = _sample_branch_rungs(
+            pts_mm,
+            is_closed,
+            rail_poly,
+            skel_info,
+            row_spacing_mm=row_spacing_mm,
+            pull_comp_mm=pull_comp_mm,
+            max_rung_mm=max_rung_mm,
+        )
+        if len(raw_rungs) < 2:
+            continue
+
+        rungs = _apply_corner_short_stitch(raw_rungs, row_spacing_mm)
+        widths = [math.hypot(r[0] - l[0], r[1] - l[1]) for _, l, r in raw_rungs]
+        median_w = float(np.median(widths))
+        branch_locked_in = False
+
+        # 1. Underlay: center-walk (< 3.0 mm) or inset contour (>= 3.0 mm), ending at rung 0.
+        if underlay:
+            if median_w < _SATIN_CONTOUR_UNDERLAY_MIN_MM:
+                center_path = _resample_polyline([c for c, _, _ in reversed(raw_rungs)], underlay_step)
+                cur_pos = _emit_ring_running(
+                    center_path,
+                    step_mm=underlay_step,
+                    trim_jump_mm=trim_jump_mm,
+                    role="underlay",
+                    cmds=cmds,
+                    cur_pos=cur_pos,
+                    lock_stitches=lock_stitches,
+                )
+                branch_locked_in = lock_stitches
+            else:
+                inset_l = _resample_polyline(
+                    [
+                        (l[0] + (c[0] - l[0]) * 0.20, l[1] + (c[1] - l[1]) * 0.20)
+                        for c, l, _ in raw_rungs
+                    ],
+                    underlay_step,
+                )
+                inset_r = _resample_polyline(
+                    [
+                        (r[0] + (c[0] - r[0]) * 0.20, r[1] + (c[1] - r[1]) * 0.20)
+                        for c, _, r in reversed(raw_rungs)
+                    ],
+                    underlay_step,
+                )
+                cur_pos = _emit_ring_running(
+                    inset_l,
+                    step_mm=underlay_step,
+                    trim_jump_mm=trim_jump_mm,
+                    role="underlay",
+                    cmds=cmds,
+                    cur_pos=cur_pos,
+                    lock_stitches=lock_stitches,
+                )
+                cur_pos = _emit_ring_running(
+                    inset_r,
+                    step_mm=underlay_step,
+                    trim_jump_mm=underlay_trim_mm,
+                    role="underlay",
+                    cmds=cmds,
+                    cur_pos=cur_pos,
+                    lock_stitches=False,
+                )
+                branch_locked_in = lock_stitches
+
+        # 2. Entry move to first satin rail point.
+        first_l = rungs[0][1]
+        first_r = rungs[0][2]
+        if cur_pos is None:
+            cmds.append((first_l[0], first_l[1], "JUMP", "satin"))
+            cur_pos = first_l
+            if lock_stitches:
+                _emit_lock_tie(cmds, first_l, (first_r[0] - first_l[0], first_r[1] - first_l[1]))
+                branch_locked_in = True
+        else:
+            travel = math.hypot(first_l[0] - cur_pos[0], first_l[1] - cur_pos[1])
+            eff_trim = underlay_trim_mm if branch_locked_in else trim_jump_mm
+            if travel > eff_trim:
+                if lock_stitches:
+                    _emit_lock_tie(cmds, cur_pos, (1.0, 0.0))
+                cmds.append((cur_pos[0], cur_pos[1], "TRIM", "lock"))
+                base_x, base_y = cur_pos
+                steps = max(1, int(math.ceil(travel / HARD_MAX_STEP_MM)))
+                for s_i in range(1, steps + 1):
+                    t = s_i / steps
+                    cmds.append((
+                        base_x + (first_l[0] - base_x) * t,
+                        base_y + (first_l[1] - base_y) * t,
+                        "JUMP",
+                        "satin",
+                    ))
+                cur_pos = first_l
+                if lock_stitches:
+                    _emit_lock_tie(cmds, first_l, (first_r[0] - first_l[0], first_r[1] - first_l[1]))
+                    branch_locked_in = True
+            else:
+                entry_step = min(underlay_step, max(0.5, satin_split_mm - 0.15))
+                for pt in _subdivide_segment(cur_pos, first_l, entry_step):
+                    cmds.append((pt[0], pt[1], "STITCH", "satin"))
+                    cur_pos = pt
+                if lock_stitches and not branch_locked_in:
+                    _emit_lock_tie(cmds, first_l, (first_r[0] - first_l[0], first_r[1] - first_l[1]))
+
+        # 3. Alternating zig-zag satin rungs with split-satin midpoints.
+        pass_idx = 0
+        for idx, (_, l_pt, r_pt) in enumerate(rungs):
+            if idx > 0:
+                for pt in _split_satin_segment(cur_pos, l_pt, satin_split_mm, pass_idx):
+                    cmds.append((pt[0], pt[1], "STITCH", "satin"))
+                    cur_pos = pt
+                pass_idx += 1
+            for pt in _split_satin_segment(cur_pos, r_pt, satin_split_mm, pass_idx):
+                cmds.append((pt[0], pt[1], "STITCH", "satin"))
+                cur_pos = pt
+            pass_idx += 1
+
+        # Emit exit lock tie on the final branch only; intermediate trims emit their own tie-off.
+        if lock_stitches and cur_pos is not None and b_idx == len(ordered_branches) - 1:
+            last_l = rungs[-1][1]
+            _emit_lock_tie(cmds, cur_pos, (last_l[0] - cur_pos[0], last_l[1] - cur_pos[1]))
+
+    return cmds, cur_pos
+
+
 def _order_polygons_nearest(
     polys: Sequence[Polygon],
     start_pos: tuple[float, float] | None,
@@ -621,6 +1243,9 @@ def layers_to_embroidery(
     lock_stitches: bool = True,
     score_paths: Sequence[Sequence[tuple[float, float]]] = (),
     score_stitch_type: str = "run",
+    stitch_mode: str = "auto",
+    satin_max_width_mm: float = 6.5,
+    satin_split_mm: float = 7.0,
 ) -> EmbroideryResult:
     """Convert CutLayer polygons and/or open score paths into a machine-ready EmbPattern."""
     if not layers and not score_paths:
@@ -633,6 +1258,13 @@ def layers_to_embroidery(
         raise ValueError("pull_comp_mm must be between 0.0 and 1.0 mm.")
     if score_stitch_type not in {"run", "bean"}:
         raise ValueError("score_stitch_type must be 'run' or 'bean'.")
+    stitch_mode_l = stitch_mode.strip().lower()
+    if stitch_mode_l not in _VALID_STITCH_MODES:
+        raise ValueError("stitch_mode must be 'auto', 'tatami', or 'satin'.")
+    if satin_max_width_mm < 1.0 or satin_max_width_mm > 20.0:
+        raise ValueError("satin_max_width_mm must be between 1.0 and 20.0 mm.")
+    if satin_split_mm < 2.0 or satin_split_mm > HARD_MAX_STEP_MM:
+        raise ValueError(f"satin_split_mm must be between 2.0 and {HARD_MAX_STEP_MM} mm.")
 
     pal_key = thread_palette.strip().lower() if thread_palette and thread_palette.strip().lower() != "none" else None
     pattern = pyembroidery.EmbPattern()
@@ -645,6 +1277,7 @@ def layers_to_embroidery(
     total_jumps = 0
     total_stitches = 0
     total_underlay = 0
+    total_satin = 0
     total_travel_mm = 0.0
     max_step = 0.0
     last_u: tuple[int, int] | None = None
@@ -652,37 +1285,61 @@ def layers_to_embroidery(
 
     for idx, layer in enumerate(layers):
         layer_angle = angle_cycle[idx % len(angle_cycle)]
-        # Apply optional pull compensation uniformly so circles stay round.
-        polys: list[Polygon] = []
-        for p in layer.polygons:
-            if pull_comp_mm > 0.0:
-                bp = p.buffer(pull_comp_mm, join_style="round", quad_segs=16)
-                if isinstance(bp, Polygon) and bp.area > 0.05:
-                    polys.append(bp)
-            else:
-                polys.append(p)
-
-        ordered_polys = _order_polygons_nearest(polys, last_mm_pos)
+        ordered_raw_polys = _order_polygons_nearest(layer.polygons, last_mm_pos)
         layer_cmds: list[tuple[float, float, str, str]] = []
         cur_pos = last_mm_pos
-        for p_idx, poly in enumerate(ordered_polys):
+        for p_idx, raw_poly in enumerate(ordered_raw_polys):
             if p_idx > 0 and layer_cmds and cur_pos is not None:
-                dist_next = math.hypot(poly.centroid.x - cur_pos[0], poly.centroid.y - cur_pos[1])
+                dist_next = math.hypot(raw_poly.centroid.x - cur_pos[0], raw_poly.centroid.y - cur_pos[1])
                 if dist_next > trim_jump_mm:
                     if lock_stitches:
                         _emit_lock_tie(layer_cmds, cur_pos, (1.0, 0.0))
                     layer_cmds.append((cur_pos[0], cur_pos[1], "TRIM", "lock"))
-            poly_cmds, cur_pos = _tatami_polygon_stitches(
-                poly,
-                angle_deg=layer_angle,
-                row_spacing_mm=row_spacing_mm,
-                stitch_length_mm=stitch_length_mm,
-                trim_jump_mm=trim_jump_mm,
-                include_perimeter=include_perimeter,
-                underlay=underlay,
-                lock_stitches=lock_stitches,
-                start_pos=cur_pos,
-            )
+
+            poly_cmds: list[tuple[float, float, str, str]] = []
+            if stitch_mode_l != "tatami":
+                analysis = _analyze_polygon_skeleton(raw_poly)
+                use_satin = False
+                max_rung = satin_max_width_mm * 1.35 + pull_comp_mm * 2.0
+                if analysis is not None:
+                    if stitch_mode_l == "auto":
+                        use_satin = _SATIN_MIN_AUTO_WIDTH_MM <= analysis.p90_width_mm <= satin_max_width_mm
+                    else:
+                        use_satin = 0.4 <= analysis.p90_width_mm <= 2.0 * satin_split_mm
+                        max_rung = 2.0 * satin_split_mm + pull_comp_mm * 2.0 + 1.0
+                if use_satin:
+                    poly_cmds, cur_pos = _satin_polygon_stitches(
+                        raw_poly,
+                        row_spacing_mm=row_spacing_mm,
+                        stitch_length_mm=stitch_length_mm,
+                        trim_jump_mm=trim_jump_mm,
+                        underlay=underlay,
+                        pull_comp_mm=pull_comp_mm,
+                        lock_stitches=lock_stitches,
+                        satin_split_mm=satin_split_mm,
+                        max_rung_mm=max_rung,
+                        start_pos=cur_pos,
+                        analysis=analysis,
+                    )
+
+            if not poly_cmds:
+                if pull_comp_mm > 0.0:
+                    bp = raw_poly.buffer(pull_comp_mm, join_style="round", quad_segs=16)
+                    tatami_poly = bp if isinstance(bp, Polygon) and bp.area > 0.05 else None
+                else:
+                    tatami_poly = raw_poly
+                if tatami_poly is not None:
+                    poly_cmds, cur_pos = _tatami_polygon_stitches(
+                        tatami_poly,
+                        angle_deg=layer_angle,
+                        row_spacing_mm=row_spacing_mm,
+                        stitch_length_mm=stitch_length_mm,
+                        trim_jump_mm=trim_jump_mm,
+                        include_perimeter=include_perimeter,
+                        underlay=underlay,
+                        lock_stitches=lock_stitches,
+                        start_pos=cur_pos,
+                    )
             layer_cmds.extend(poly_cmds)
 
         if not layer_cmds:
@@ -728,6 +1385,7 @@ def layers_to_embroidery(
         total_jumps += b_jumps
         total_stitches += b_stitches
         total_underlay += sum(1 for _, _, k, role in preview_pts if k == "STITCH" and role == "underlay")
+        total_satin += sum(1 for _, _, k, role in preview_pts if k == "STITCH" and role == "satin")
         total_travel_mm += b_travel
         max_step = max(max_step, b_max)
         last_mm_pos = cur_pos
@@ -828,6 +1486,7 @@ def layers_to_embroidery(
         height_mm=round(height_mm, 3),
         estimated_minutes=round(est_minutes, 2),
         underlay_stitches=total_underlay,
+        satin_stitches=total_satin,
         travel_distance_mm=round(total_travel_mm, 2),
     )
     return EmbroideryResult(pattern=pattern, stats=stats, blocks=tuple(blocks))
@@ -849,6 +1508,9 @@ def svg_to_embroidery(
     lock_stitches: bool = True,
     score_strokes: bool = False,
     score_stitch_type: str = "run",
+    stitch_mode: str = "auto",
+    satin_max_width_mm: float = 6.5,
+    satin_split_mm: float = 7.0,
 ) -> tuple[CutPrepResult, EmbroideryResult]:
     """Run CutPrep and digitize into machine embroidery stitches."""
     cut_res = prepare_cut(
@@ -874,6 +1536,9 @@ def svg_to_embroidery(
         lock_stitches=lock_stitches,
         score_paths=cut_res.score_paths_mm,
         score_stitch_type=score_stitch_type,
+        stitch_mode=stitch_mode,
+        satin_max_width_mm=satin_max_width_mm,
+        satin_split_mm=satin_split_mm,
     )
     return cut_res, emb_res
 
@@ -882,18 +1547,31 @@ def write_embroidery_files(
     result: EmbroideryResult,
     pes_path: str | Path | None = None,
     dst_path: str | Path | None = None,
+    extra_paths: dict[str, str | Path] | None = None,
 ) -> list[Path]:
-    """Write .pes and/or .dst embroidery files using pyembroidery."""
-    written: list[Path] = []
+    """Write machine embroidery files (.pes, .dst, .jef, .vp3, .exp, .xxx) via pyembroidery."""
+    targets: dict[str, str | Path] = {}
     if pes_path is not None:
-        out = Path(pes_path)
-        out.parent.mkdir(parents=True, exist_ok=True)
-        pyembroidery.write_pes(result.pattern, str(out))
-        written.append(out)
+        targets["pes"] = pes_path
     if dst_path is not None:
-        out = Path(dst_path)
+        targets["dst"] = dst_path
+    if extra_paths:
+        for raw_fmt, raw_path in extra_paths.items():
+            if raw_path is None:
+                continue
+            fmt = raw_fmt.strip().lower().lstrip(".")
+            if fmt not in _EMBROIDERY_WRITERS:
+                raise ValueError(
+                    f"Unsupported embroidery format '{raw_fmt}'. "
+                    f"Expected one of: {', '.join(EMBROIDERY_FORMATS)}."
+                )
+            targets[fmt] = raw_path
+
+    written: list[Path] = []
+    for fmt, raw_path in targets.items():
+        out = Path(raw_path)
         out.parent.mkdir(parents=True, exist_ok=True)
-        pyembroidery.write_dst(result.pattern, str(out))
+        _EMBROIDERY_WRITERS[fmt](result.pattern, str(out))
         written.append(out)
     return written
 
@@ -915,6 +1593,7 @@ def embroidery_preview_dict(result: EmbroideryResult) -> dict[str, Any]:
             "est_minutes": st.estimated_minutes,
             "estimated_minutes": st.estimated_minutes,
             "underlay_stitches": st.underlay_stitches,
+            "satin_stitches": st.satin_stitches,
             "travel_distance_mm": st.travel_distance_mm,
         },
         "blocks": [

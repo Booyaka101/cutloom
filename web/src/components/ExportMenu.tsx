@@ -1,7 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import type { EmbroideryPreview, PrepResponse } from "../types";
+import type { EmbroideryFormat, EmbroideryPreview, PrepResponse } from "../types";
 
-export type ExportFormat = "svg" | "dxf" | "pes" | "dst" | "zip" | "report";
+export type ExportFormat = "svg" | "dxf" | EmbroideryFormat | "zip" | "report";
+
+const EMBROIDERY_MENU_ITEMS: readonly {
+  fmt: EmbroideryFormat;
+  title: string;
+  desc: string;
+}[] = [
+  { fmt: "pes", title: "Brother PES", desc: "Brother / Baby Lock, thread table" },
+  { fmt: "dst", title: "Tajima DST", desc: "Industrial stitch format" },
+  { fmt: "jef", title: "Janome JEF", desc: "Janome / Elna home machines" },
+  { fmt: "vp3", title: "Viking / Pfaff VP3", desc: "Husqvarna Viking & Pfaff" },
+  { fmt: "exp", title: "Melco / Bernina EXP", desc: "Commercial stitch-only format" },
+  { fmt: "xxx", title: "Singer XXX", desc: "Singer / Compucon machines" },
+];
 
 interface ExportMenuProps {
   result: PrepResponse | null;
@@ -74,8 +87,16 @@ export function ExportMenu({
 
   const urlFor = (fmt: ExportFormat): string => {
     if (!result) return "";
-    if (fmt === "pes") return embroidery?.downloads.pes ?? result.downloads.pes ?? "";
-    if (fmt === "dst") return embroidery?.downloads.dst ?? result.downloads.dst ?? "";
+    if (
+      fmt === "pes" ||
+      fmt === "dst" ||
+      fmt === "jef" ||
+      fmt === "vp3" ||
+      fmt === "exp" ||
+      fmt === "xxx"
+    ) {
+      return embroidery?.downloads[fmt] ?? result.downloads[fmt] ?? "";
+    }
     return result.downloads[fmt] ?? "";
   };
 
@@ -83,10 +104,9 @@ export function ExportMenu({
     const stem = result?.download_stem || "design";
     if (fmt === "svg") return `${stem}_cut.svg`;
     if (fmt === "dxf") return `${stem}_cut.dxf`;
-    if (fmt === "pes") return `${stem}.pes`;
-    if (fmt === "dst") return `${stem}.dst`;
     if (fmt === "zip") return `${stem}_pack.zip`;
-    return `${stem}_report.json`;
+    if (fmt === "report") return `${stem}_report.json`;
+    return `${stem}.${fmt}`;
   };
 
   const trigger = (fmt: ExportFormat) => {
@@ -155,26 +175,19 @@ export function ExportMenu({
           </button>
 
           <div className="export-group-label">EMBROIDERY</div>
-          <button
-            type="button"
-            role="menuitem"
-            className="export-item"
-            disabled={embDisabled}
-            onClick={() => trigger("pes")}
-          >
-            <span className="export-item-title">Brother PES</span>
-            <span className="export-item-desc">Max 11.5 mm jump, thread table</span>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            className="export-item"
-            disabled={embDisabled}
-            onClick={() => trigger("dst")}
-          >
-            <span className="export-item-title">Tajima DST</span>
-            <span className="export-item-desc">Industrial stitch format</span>
-          </button>
+          {EMBROIDERY_MENU_ITEMS.map((item) => (
+            <button
+              key={item.fmt}
+              type="button"
+              role="menuitem"
+              className="export-item"
+              disabled={embDisabled}
+              onClick={() => trigger(item.fmt)}
+            >
+              <span className="export-item-title">{item.title}</span>
+              <span className="export-item-desc">{item.desc}</span>
+            </button>
+          ))}
 
           <div className="export-group-label">BUNDLE / REPORT</div>
           <button
@@ -184,7 +197,7 @@ export function ExportMenu({
             onClick={() => trigger("zip")}
           >
             <span className="export-item-title">Per-color ZIP pack</span>
-            <span className="export-item-desc">All SVGs, DXF, report, optional PES/DST</span>
+            <span className="export-item-desc">All SVGs, DXF, report, 6 stitch formats</span>
           </button>
           <button
             type="button"

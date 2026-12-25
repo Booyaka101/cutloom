@@ -584,10 +584,10 @@ export default function App() {
   const handleSafeDownload = async (fmt: string, url: string, fallbackName: string) => {
     try {
       let targetUrl = url;
+      const embFormats = new Set(["pes", "dst", "jef", "vp3", "exp", "xxx"]);
       const needsEmbSync =
         Boolean(result) &&
-        (fmt === "pes" ||
-          fmt === "dst" ||
+        (embFormats.has(fmt) ||
           (fmt === "zip" && embSig !== defaultEmbSig));
       if (needsEmbSync && result && embSigLoaded !== embSig) {
         setEmbroideryBusy(true);
@@ -596,8 +596,8 @@ export default function App() {
           const prev = await generateEmbroidery(result.job_id, embOptions);
           setEmbroidery(prev);
           setEmbSigLoaded(embSig);
-          if (fmt === "pes" && prev.downloads.pes) targetUrl = prev.downloads.pes;
-          else if (fmt === "dst" && prev.downloads.dst) targetUrl = prev.downloads.dst;
+          const dlMap = prev.downloads as Record<string, string | undefined>;
+          if (embFormats.has(fmt) && dlMap[fmt]) targetUrl = dlMap[fmt]!;
         } catch (err) {
           if (err instanceof ApiError && err.status === 404) {
             setSessionExpired(true);
@@ -1428,6 +1428,7 @@ export default function App() {
           onOverrideLayerColor={handleOverrideLayerColor}
           onMoveLayerOrder={handleMoveLayerOrder}
           onResetLayerEdits={handleResetLayerEdits}
+          onExportEmbroidery={handleSafeDownload}
         />
       </main>
 

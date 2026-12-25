@@ -12,6 +12,10 @@ export type ThreadPaletteMode = "none" | "dmc" | "madeira";
 
 export type ScoreStitchType = "run" | "bean";
 
+export type StitchMode = "auto" | "tatami" | "satin";
+
+export type EmbroideryFormat = "pes" | "dst" | "jef" | "vp3" | "exp" | "xxx";
+
 export interface CutOptions {
   width_mm: number;
   mode: CutMode;
@@ -47,6 +51,9 @@ export interface CutOptions {
 
 export interface EmbroideryOptions {
   palette: ThreadPaletteMode;
+  stitch_mode: StitchMode;
+  satin_max_width_mm: number;
+  satin_split_mm: number;
   row_spacing_mm: number;
   stitch_length_mm: number;
   fill_angle_deg: number;
@@ -131,6 +138,7 @@ export interface EmbroideryStats {
   stitch_count?: number;
   total_stitches?: number;
   underlay_stitches?: number;
+  satin_stitches?: number;
   color_blocks: number;
   trim_count?: number;
   trims?: number;
@@ -163,6 +171,10 @@ export interface EmbroideryPreview {
   downloads: {
     pes: string;
     dst: string;
+    jef?: string;
+    vp3?: string;
+    exp?: string;
+    xxx?: string;
     zip: string;
   };
 }
@@ -214,6 +226,10 @@ export interface PrepResponse {
     zip: string;
     pes?: string;
     dst?: string;
+    jef?: string;
+    vp3?: string;
+    exp?: string;
+    xxx?: string;
   };
   diff: DiffPayload | null;
   diff_error?: string | null;

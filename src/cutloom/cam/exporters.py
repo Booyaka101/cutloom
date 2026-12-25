@@ -795,14 +795,12 @@ def export_layer_pack_zip(
             zf.writestr("preflight_report.json", report_json)
 
             if emb_result is not None:
-                from cutloom.embroidery import write_embroidery_files
+                from cutloom.embroidery import EMBROIDERY_FORMATS, write_embroidery_files
 
-                pes_p = Path(td) / f"{safe_stem}.pes"
-                dst_p = Path(td) / f"{safe_stem}.dst"
-                write_embroidery_files(emb_result, pes_path=pes_p, dst_path=dst_p)
-                if pes_p.exists():
-                    zf.writestr(f"{safe_stem}.pes", pes_p.read_bytes())
-                if dst_p.exists():
-                    zf.writestr(f"{safe_stem}.dst", dst_p.read_bytes())
+                emb_paths = {fmt: Path(td) / f"{safe_stem}.{fmt}" for fmt in EMBROIDERY_FORMATS}
+                write_embroidery_files(emb_result, extra_paths=emb_paths)
+                for fmt, out_p in emb_paths.items():
+                    if out_p.exists():
+                        zf.writestr(f"{safe_stem}.{fmt}", out_p.read_bytes())
 
     return buf.getvalue()

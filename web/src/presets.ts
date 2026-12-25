@@ -7,6 +7,9 @@ import type {
 
 export const DEFAULT_EMBROIDERY_OPTIONS: EmbroideryOptions = {
   palette: "none",
+  stitch_mode: "auto",
+  satin_max_width_mm: 6.5,
+  satin_split_mm: 7.0,
   row_spacing_mm: 0.4,
   stitch_length_mm: 3.5,
   fill_angle_deg: 45,
@@ -183,9 +186,9 @@ export const MACHINE_PRESETS: MachinePreset[] = [
   },
   {
     id: "brother-embroidery",
-    label: "Brother Embroidery",
-    subtitle: "DMC thread palette + PES/DST",
-    badge: "PES",
+    label: "Machine Embroidery",
+    subtitle: "Auto-satin + PES/DST/JEF/VP3/EXP/XXX",
+    badge: "EMB",
     tracer: "auto",
     envelopeId: "brother-4x4",
     defaultView: "stitch",

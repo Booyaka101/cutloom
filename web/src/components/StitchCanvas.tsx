@@ -202,7 +202,7 @@ export function StitchCanvas({
           0.9;
       const baseWidth = Math.max(0.9, Math.min(2.2, scale * 0.36));
 
-      const traceStitchPath = (underlayOnly: boolean) => {
+      const traceStitchPath = (mode: "underlay" | "satin" | "cover") => {
         ctx.beginPath();
         let penDown = false;
         for (let i = 0; i < drawCount; i++) {
@@ -210,7 +210,16 @@ export function StitchCanvas({
           const kind = String(rawKind || "stitch").toLowerCase();
           const role = String(rawRole || "fill").toLowerCase();
           const isUnderlay = role === "underlay";
-          if (isUnderlay !== underlayOnly) {
+          const isSatin = role === "satin";
+          if (mode === "underlay" && !isUnderlay) {
+            penDown = false;
+            continue;
+          }
+          if (mode === "satin" && !isSatin) {
+            penDown = false;
+            continue;
+          }
+          if (mode === "cover" && (isUnderlay || isSatin)) {
             penDown = false;
             continue;
           }
@@ -240,7 +249,7 @@ export function StitchCanvas({
         ctx.strokeStyle =
           !darkMat && isWhiteThread ? "#94a3b8" : block.color_hex || "#1c1c1a";
         ctx.lineWidth = Math.max(0.7, baseWidth * 0.72);
-        traceStitchPath(true);
+        traceStitchPath("underlay");
         ctx.stroke();
         ctx.restore();
       }
@@ -248,13 +257,21 @@ export function StitchCanvas({
       if (!darkMat && isWhiteThread) {
         ctx.strokeStyle = "#94a3b8";
         ctx.lineWidth = baseWidth + 1.0;
-        traceStitchPath(false);
+        traceStitchPath("cover");
+        ctx.stroke();
+        ctx.lineWidth = baseWidth * 1.2 + 1.0;
+        traceStitchPath("satin");
         ctx.stroke();
       }
 
       ctx.strokeStyle = block.color_hex || "#1c1c1a";
       ctx.lineWidth = baseWidth;
-      traceStitchPath(false);
+      traceStitchPath("cover");
+      ctx.stroke();
+
+      // Satin columns render slightly fuller to reflect dense parallel sheen.
+      ctx.lineWidth = baseWidth * 1.2;
+      traceStitchPath("satin");
       ctx.stroke();
       ctx.restore();
 
