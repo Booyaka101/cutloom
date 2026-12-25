@@ -4,21 +4,22 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cutloom"
-version = "0.3.0"
-description = "Local raster-to-vector, CAM cut-prep, and embroidery toolkit for Cricut, Silhouette, LightBurn, and Brother/Tajima machines."
+version = "0.4.0"
+description = "Local raster-to-vector, CAM cut-prep, and auto-satin embroidery studio for Cricut, Silhouette, LightBurn, and Brother/Tajima/Janome/Viking/Melco/Singer machines."
 readme = "README.md"
 license = { text = "AGPL-3.0-or-later" }
 requires-python = ">=3.12"
 authors = [
     { name = "Christo Bosch", email = "cbosch101@gmail.com" },
 ]
-keywords = ["svg", "vector", "cam", "cricut", "lightburn", "dxf", "embroidery", "pes", "dst", "shapely"]
+keywords = ["svg", "vector", "cam", "cricut", "lightburn", "dxf", "embroidery", "satin", "pes", "dst", "jef", "vp3", "exp", "xxx", "shapely"]
 dependencies = [
     "click>=8.1",
     "fonttools>=4.50",
     "lxml>=4.9",
     "Pillow>=10.0",
     "numpy>=1.26",
+    "scipy>=1.11",
     "resvg-py",
     "svgpathtools>=1.6",
     "shapely>=2.0",

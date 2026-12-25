@@ -2,6 +2,18 @@
 
 All notable changes to CutLoom are documented in this file.
 
+## 0.4.0 - Auto-Satin Digitizer & Multi-Brand Embroidery (Beta)
+
+### Added
+- **Auto-satin column digitizer**: added `stitch_mode` (`auto`, `tatami`, `satin`), `satin_max_width_mm` (default `6.5 mm`), and `satin_split_mm` (default `7.0 mm`) across `layers_to_embroidery()`, `svg_to_embroidery()`, CLI commands, FastAPI `/api/embroidery`, and the `Stitch` inspector tab. In `auto` mode, local 0.2 mm/px distance transform and skeletonization route narrow strokes (`1.0 mm` to `satin_max_width_mm`, such as outlined text and badge borders) to satin columns while keeping wide fills on scanline tatami.
+- **Satin column stitch engine**: splits skeleton branches cleanly at T/X junctions and closed loops, intersects smoothed perpendicular normals against pull-compensated outlines, emits center-walk (`< 3.0 mm`) or inset contour (`>= 3.0 mm`) underlay, applies inner-corner short-stitch relief when inner rail spacing falls below `0.35 * row_spacing_mm`, inserts staggered split-satin midpoints above `satin_split_mm` (never exceeding `11.5 mm`), and wraps block entries/exits with micro lock stitches.
+- **Multi-brand embroidery export**: added native Janome `.JEF`, Husqvarna Viking / Pfaff `.VP3`, Melco / Bernina `.EXP`, and Singer `.XXX` writers alongside Brother `.PES` and Tajima `.DST` (`EMBROIDERY_FORMATS`), exposed via `write_embroidery_files(..., extra_paths=...)`, CLI flags (`--jef`, `--vp3`, `--exp`, `--xxx`, `--stitch-mode`, `--satin-max-width`), `GET /api/download/{job_id}/{kind}`, per-color layer-pack ZIPs, and the web workbench `Export` menu and `Stitch` tab.
+- **Satin telemetry**: added `satin_stitches` to `EmbroideryStats`, `embroidery_preview_dict()`, preflight embroidery reports, CLI summaries, and the `Stitch Sim` canvas and stats grid.
+
+### Changed
+- **Dependencies & packaging**: added `scipy>=1.11` to core `pyproject.toml` dependencies, `scipy.ndimage` to PyInstaller hidden imports, and `scipy`/`pyembroidery` checks to `cutloom doctor`.
+- **Stitch Sim UI**: added a 3-way `Auto | Tatami | Satin` selector, `Satin max W` and `Split satin` controls, 1-click 6-format machine file downloads in the `Stitch` tab, and fuller satin column stroke rendering on the stitch preview canvas.
+
 ## 0.3.0 - Maker UX & Embroidery v2 (Beta)
 
 ### Added

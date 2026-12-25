@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/Booyaka101/cutloom/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Booyaka101/cutloom/ci.yml?branch=main&style=flat-square&labelColor=181816&color=1f6f4a"></a>
-  <img alt="Status" src="https://img.shields.io/badge/beta-v0.3.0-c24d2c?style=flat-square&labelColor=181816">
+  <img alt="Status" src="https://img.shields.io/badge/beta-v0.4.0-c24d2c?style=flat-square&labelColor=181816">
   <a href="https://cutloom.fly.dev"><img alt="Live Demo" src="https://img.shields.io/badge/demo-cutloom.fly.dev-5c5a54?style=flat-square&labelColor=181816"></a>
   <a href="./LICENSE"><img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-5c5a54?style=flat-square&labelColor=181816"></a>
 </p>
@@ -28,13 +28,13 @@
   <a href="#license">License</a>
 </p>
 
-Local raster-to-vector, 2D CAM cut-prep, and machine-embroidery studio for **vinyl cutters**, **laser cutters**, and **embroidery machines**. Runs 100% locally on CPU for SVG sanitization, flat-color tracing, centerline laser tracing, CAM cut preparation, DXF/ZIP export, and `.PES`/`.DST` stitch generation, with optional local GPU neural tracing via `baidu/Unlimited-SVG`.
+Local raster-to-vector, 2D CAM cut-prep, and machine-embroidery studio for **vinyl cutters**, **laser cutters**, and **embroidery machines**. Runs 100% locally on CPU for SVG sanitization, flat-color tracing, centerline laser tracing, CAM cut preparation, DXF/ZIP export, auto-satin and tatami digitizing, and multi-brand `.PES`/`.DST`/`.JEF`/`.VP3`/`.EXP`/`.XXX` stitch generation, with optional local GPU neural tracing via `baidu/Unlimited-SVG`.
 
 <table>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/screenshots/stitch-sim-hoop.png" alt="CutLoom Stitch Sim workbench with Brother 4x4 hoop overlay, underlay toggle, and sew-out playback scrubber" width="100%">
-      <br><sub><b>Stitch Sim Workbench</b>: Brother 4x4 hoop overlay, underlay toggle, and sew-out playback scrubber.</sub>
+      <img src="docs/screenshots/stitch-sim-hoop.png" alt="CutLoom Stitch Sim workbench with Auto-Satin lettering, sew-out stats, and 6-format machine file export" width="100%">
+      <br><sub><b>Stitch Sim Workbench</b>: Auto-satin lettering, tatami fills, sew-out playback scrubber, and 6-format machine downloads.</sub>
     </td>
     <td width="50%" align="center">
       <img src="docs/screenshots/centerline-bean-stitch.png" alt="CutLoom Laser Centerline mode digitized into single-pass bean stitches" width="100%">
@@ -80,7 +80,7 @@ No command line required:
 | --- | --- | --- |
 | **Vinyl Cutters** | Cricut, Silhouette (`SVG`, layer-pack `ZIP`) | Real geometric `<clipPath>` intersection, system-font `<text>` outlining with kerning, Illustrator `<style>` CSS inlining, `<use>` expansion, duplicate ID repair, stroke expansion to filled outlines, punch-through or layered boolean prep, HTV horizontal `mirror_x` and 90° rotation, die-cut sticker `offset_mm` contours, outer backing layer generation, layer merge/delete/recolor/reorder, step-and-repeat sheet tiling, per-sliver keep/drop, Oracal 651 / Siser HTV CIEDE2000 snapping, Cricut mat-limit warnings and mat overlays, clean mm-unit SVGs |
 | **Laser Cutters** | LightBurn (`DXF` R2010 `AC1024`) | Millimeter units, distinct ACI and RGB `true_color` layers, corner-aware cubic Bezier and exact `CIRCLE` curve fitting, `kerf_mm` exterior/hole compensation, single-pass open `SCORE` fold lines, laser bed overlays, skeletonized raster centerline tracing (`--tracer centerline`) |
-| **Embroidery Machines** | Brother `.PES`, Tajima `.DST` | Scanline tatami fill with edge-run/perpendicular underlay, pull compensation, micro lock stitches, nearest-neighbor chain/polygon routing, running/bean stitches for open score paths, jump subdivision (`<= 11.5 mm`), DMC/Madeira thread palettes or exact layer-color matching, Brother hoop overlays, interactive `Stitch Sim` playback scrubber, stitch/underlay/trim/travel/runtime stats, direct `to-embroidery` export |
+| **Embroidery Machines** | Brother `.PES`, Tajima `.DST`, Janome `.JEF`, Viking/Pfaff `.VP3`, Melco/Bernina `.EXP`, Singer `.XXX` | Auto-satin column digitizer (distance-transform width routing, T/X junction splitting, closed loops, center-walk/contour underlay, inner-corner short-stitch relief, staggered split-satin), scanline tatami fill with edge-run/perpendicular underlay, pull compensation, micro lock stitches, nearest-neighbor routing, running/bean stitches for open score paths, jump subdivision (`<= 11.5 mm`), DMC/Madeira thread palettes or exact layer-color matching, Brother hoop overlays, interactive `Stitch Sim` playback scrubber, stitch/satin/underlay/trim/travel/runtime stats, direct `to-embroidery` export |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/divider-dark.svg">
@@ -125,7 +125,7 @@ No command line required:
 </picture>
 
 > [!WARNING]
-> **Beta 0.3.0 validation status.** Exports are automatically checked with strict round-trip open-source readers (`xml.etree.ElementTree`, `resvg-py`, `ezdxf`, and `pyembroidery`), but have **not yet** been tested inside proprietary Cricut Design Space, Silhouette Studio, LightBurn desktop apps, or on physical embroidery machines. If an import behaves unexpectedly, please file a report with the broken-SVG issue template (`broken_svg.yml`) including the input file and machine/app version.
+> **Beta 0.4.0 validation status.** Exports are automatically checked with strict round-trip open-source readers (`xml.etree.ElementTree`, `resvg-py`, `ezdxf`, and `pyembroidery`), but have **not yet** been tested inside proprietary Cricut Design Space, Silhouette Studio, LightBurn desktop apps, or on physical embroidery machines. If an import behaves unexpectedly, please file a report with the broken-SVG issue template (`broken_svg.yml`) including the input file and machine/app version.
 
 ## Reference and Deep Dives
 
@@ -163,9 +163,10 @@ cutloom prep-svg input.svg --out-svg cut.svg --out-dxf cut.dxf --report report.j
 cutloom convert sticker.png --tracer classic --out-svg cut.svg --out-dxf cut.dxf \
   --zip pack.zip --width-mm 100
 
-# Convert an SVG directly to Brother .PES and Tajima .DST
-cutloom to-embroidery logo.svg --out-pes logo.pes --out-dst logo.dst \
-  --width-mm 90 --palette dmc
+# Convert an SVG directly to multi-brand stitch files with auto-satin columns
+cutloom to-embroidery logo.svg --pes logo.pes --dst logo.dst --jef logo.jef \
+  --vp3 logo.vp3 --exp logo.exp --xxx logo.xxx \
+  --width-mm 90 --palette dmc --stitch-mode auto --satin-max-width 6.5
 
 # Batch process a directory
 cutloom batch ./inputs ./outputs --width-mm 100 --mode punch-through --zip pack.zip
@@ -180,7 +181,7 @@ cutloom batch ./inputs ./outputs --width-mm 100 --mode punch-through --zip pack.
 
 - **SVG**: XML parse (`xml.etree.ElementTree`), explicit `mm` dimensions and `viewBox`, unique IDs, no `<text>`, `<clipPath>`, `<filter>`, `<image>`, `<use>`, empty `<g>`, cut-path `transform`, or scientific-notation/`-0.0` numeric attributes, plus `resvg-py` render-back.
 - **DXF**: `ezdxf` re-open and `audit()` verifying `AC1024`, `$INSUNITS=4` (mm), distinct layers, and zero audit errors.
-- **PES / DST**: `pyembroidery.read()` re-open verifying non-empty finite stitches, positive bounds, and `max_step_mm <= 12.1 mm`.
+- **PES / DST / JEF / VP3 / EXP / XXX**: `pyembroidery.read()` re-open verifying non-empty finite stitches, positive bounds, thread tables on color-bearing formats (`.pes`, `.jef`, `.vp3`, `.xxx`), and `max_step_mm <= 12.1 mm`.
 
 **Measured local GPU performance** (Windows 11, NVIDIA GeForce RTX 4090 24 GB VRAM, PyTorch 2.6.0+cu126, `transformers==4.46.3`, `baidu/Unlimited-SVG`, `1200x600` non-square badge):
 
@@ -201,7 +202,7 @@ cutloom batch ./inputs ./outputs --width-mm 100 --mode punch-through --zip pack.
 | `src/cutloom/svg/` | XML repair, CSS/use/clipPath/filter/pattern handling, font outlining, gradient extraction |
 | `src/cutloom/eval/` | `resvg-py` rendering (with physical-unit normalization), SSIM/MSE, diff heatmaps |
 | `src/cutloom/cam/` | Polygon prep, offset/kerf, punch-through/layered booleans, curve fitting, palettes, SVG/DXF/ZIP export |
-| `src/cutloom/embroidery.py` | Tatami/running digitizer, `.PES`/`.DST` export, Stitch Sim preview data |
+| `src/cutloom/embroidery.py` | Auto-satin + tatami/running digitizer, 6-format export (`.pes`/`.dst`/`.jef`/`.vp3`/`.exp`/`.xxx`), Stitch Sim preview data |
 | `src/cutloom/inference/` | Classic CPU trace, skeleton centerline trace, lazy-loaded `baidu/Unlimited-SVG` wrapper |
 | `src/cutloom/server.py` & `web/` | FastAPI backend and light drafting-mat React/Vite workbench (incl. Stitch Sim) |
 | `demo/` | Procedural sample assets and runnable `generate_demos.py` / `run_demos.py` benchmark suite |
