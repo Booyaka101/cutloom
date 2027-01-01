@@ -2,12 +2,81 @@ import type {
   CutOptions,
   EmbroideryOptions,
   EnvelopePreset,
+  FabricPresetId,
+  LayerStitchMode,
   MachinePreset,
 } from "./types";
 
+export const FABRIC_PRESETS: Record<
+  Exclude<FabricPresetId, "">,
+  {
+    label: string;
+    row_spacing_mm: number;
+    pull_comp_mm: number;
+    underlay: boolean;
+    satin_max_width_mm: number;
+    satin_split_mm: number;
+  }
+> = {
+  light_cotton: {
+    label: "Light Cotton",
+    row_spacing_mm: 0.42,
+    pull_comp_mm: 0.15,
+    underlay: true,
+    satin_max_width_mm: 6.5,
+    satin_split_mm: 7.0,
+  },
+  patch_twill: {
+    label: "Patch Twill",
+    row_spacing_mm: 0.38,
+    pull_comp_mm: 0.22,
+    underlay: true,
+    satin_max_width_mm: 7.0,
+    satin_split_mm: 7.5,
+  },
+  stretchy_knit: {
+    label: "Stretchy Knit",
+    row_spacing_mm: 0.42,
+    pull_comp_mm: 0.35,
+    underlay: true,
+    satin_max_width_mm: 6.0,
+    satin_split_mm: 6.5,
+  },
+  cap: {
+    label: "Cap",
+    row_spacing_mm: 0.4,
+    pull_comp_mm: 0.25,
+    underlay: true,
+    satin_max_width_mm: 6.5,
+    satin_split_mm: 7.0,
+  },
+};
+
+export const FABRIC_PRESET_OPTIONS: { value: FabricPresetId; label: string }[] = [
+  { value: "", label: "Custom" },
+  { value: "light_cotton", label: "Light Cotton" },
+  { value: "patch_twill", label: "Patch Twill" },
+  { value: "stretchy_knit", label: "Stretchy Knit" },
+  { value: "cap", label: "Cap" },
+];
+
+export const LAYER_STITCH_OPTIONS: {
+  value: "" | LayerStitchMode;
+  label: string;
+}[] = [
+  { value: "", label: "Default" },
+  { value: "auto", label: "Auto" },
+  { value: "tatami", label: "Tatami" },
+  { value: "satin", label: "Satin" },
+  { value: "run", label: "Run Outline" },
+  { value: "bean", label: "Bean Outline" },
+];
+
 export const DEFAULT_EMBROIDERY_OPTIONS: EmbroideryOptions = {
+  fabric_preset: "",
   palette: "none",
   stitch_mode: "auto",
+  layer_stitch_modes: {},
   satin_max_width_mm: 6.5,
   satin_split_mm: 7.0,
   row_spacing_mm: 0.4,

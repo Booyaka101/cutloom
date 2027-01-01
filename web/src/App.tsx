@@ -17,6 +17,7 @@ import {
   CLEAN_DEMO_DEFAULTS,
   DEFAULT_EMBROIDERY_OPTIONS,
   ENVELOPE_PRESETS,
+  FABRIC_PRESETS,
   MACHINE_PRESETS,
   SAMPLE_DEMO_SVG,
 } from "./presets";
@@ -669,6 +670,7 @@ export default function App() {
       layer_order: [],
     };
     setOptions(freshOpts);
+    setEmbOptions((prev) => ({ ...prev, layer_stitch_modes: {} }));
     void runPipeline(freshOpts, {
       demoId: null,
       file,
@@ -692,6 +694,7 @@ export default function App() {
       width_mm: 100,
     };
     setOptions(next);
+    setEmbOptions((prev) => ({ ...prev, layer_stitch_modes: {} }));
     setDrafts(draftsFromOptions(next, candidates, 1.0));
     replaceObjectUrl(
       `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SAMPLE_DEMO_SVG)}`
@@ -727,6 +730,7 @@ export default function App() {
     // Default embroidery thread palette follows explicit dmc/madeira else "none"
     setEmbOptions((prev) => ({
       ...prev,
+      layer_stitch_modes: {},
       palette:
         next.palette === "dmc" || next.palette === "madeira"
           ? next.palette
@@ -756,6 +760,7 @@ export default function App() {
     if (preset.defaultView === "stitch") setInspectorTab("embroidery");
     setEmbOptions((prev) => ({
       ...prev,
+      layer_stitch_modes: {},
       palette:
         next.palette === "dmc" || next.palette === "madeira"
           ? next.palette
@@ -787,6 +792,7 @@ export default function App() {
       setSourceKind("svg");
       setRefImageFile(null);
       setOptions(next);
+      setEmbOptions((prev) => ({ ...prev, layer_stitch_modes: {} }));
       setDrafts(draftsFromOptions(next, candidates, 1.0));
       replaceObjectUrl(
         `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SAMPLE_DEMO_SVG)}`
@@ -821,7 +827,35 @@ export default function App() {
     key: K,
     value: EmbroideryOptions[K]
   ) => {
-    setEmbOptions((prev) => ({ ...prev, [key]: value }));
+    setEmbOptions((prev) => {
+      if (key === "fabric_preset") {
+        const presetId = value as EmbroideryOptions["fabric_preset"];
+        if (presetId && presetId in FABRIC_PRESETS) {
+          const p = FABRIC_PRESETS[presetId];
+          return {
+            ...prev,
+            fabric_preset: presetId,
+            row_spacing_mm: p.row_spacing_mm,
+            pull_comp_mm: p.pull_comp_mm,
+            underlay: p.underlay,
+            satin_max_width_mm: p.satin_max_width_mm,
+            satin_split_mm: p.satin_split_mm,
+          };
+        }
+        return { ...prev, fabric_preset: "" };
+      }
+      const presetDrivenKeys = new Set<keyof EmbroideryOptions>([
+        "row_spacing_mm",
+        "pull_comp_mm",
+        "underlay",
+        "satin_max_width_mm",
+        "satin_split_mm",
+      ]);
+      if (presetDrivenKeys.has(key) && prev.fabric_preset !== "") {
+        return { ...prev, fabric_preset: "", [key]: value };
+      }
+      return { ...prev, [key]: value };
+    });
   };
 
   const handleDraftChange = (field: keyof NumericDrafts, raw: string) => {

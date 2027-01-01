@@ -1534,13 +1534,61 @@ a:focus-visible,
 
 .emb-block-row {
   display: grid;
-  grid-template-columns: 10px minmax(0, 1fr) auto;
+  grid-template-columns: 10px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 5px;
   padding: 2px 0;
   border-bottom: 1px solid var(--line-soft);
   font-family: var(--font-mono);
   font-size: 10px;
+}
+
+.emb-mode-pill {
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 2px;
+  background: var(--chrome);
+  color: var(--ink-2);
+  font-size: 9px;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+
+.emb-subhead-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.emb-layer-override-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.emb-layer-override-row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) 118px;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  border-bottom: 1px solid var(--line-soft);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.emb-layer-override-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+}
+
+.emb-layer-mode-select {
+  height: 21px;
+  padding: 0 16px 0 5px;
+  font-size: 10.5px;
 }
 
 .emb-block-name {

@@ -19,7 +19,9 @@ from cutloom.cam.cutprep import prepare_cut
 from cutloom.cam.exporters import export_layer_pack_zip
 from cutloom.cli import main
 from cutloom.embroidery import (
+    EMBROIDERY_DEFAULTS,
     EMBROIDERY_FORMATS,
+    FABRIC_PRESETS,
     HARD_MAX_STEP_MM,
     _analyze_polygon_skeleton,
     _apply_corner_short_stitch,
@@ -27,6 +29,7 @@ from cutloom.embroidery import (
     _smooth_polyline,
     embroidery_preview_dict,
     layers_to_embroidery,
+    resolve_embroidery_preset,
     svg_to_embroidery,
     write_embroidery_files,
 )
@@ -415,3 +418,262 @@ def test_server_and_zip_multiformat_and_satin_api(tmp_path: Path) -> None:
         pack_names = set(zf.namelist())
     for fmt in EMBROIDERY_FORMATS:
         assert f"satin-pack.{fmt}" in pack_names
+
+
+def test_fabric_presets_defaults_and_web_parity() -> None:
+    import re
+
+    assert EMBROIDERY_DEFAULTS == {
+        "row_spacing_mm": 0.4,
+        "stitch_length_mm": 3.5,
+        "fill_angle_deg": 45.0,
+        "trim_jump_mm": 2.0,
+        "include_perimeter": True,
+        "underlay": True,
+        "pull_comp_mm": 0.0,
+        "lock_stitches": True,
+        "score_stitch_type": "run",
+        "stitch_mode": "auto",
+        "satin_max_width_mm": 6.5,
+        "satin_split_mm": 7.0,
+    }
+    assert set(FABRIC_PRESETS) == {"light_cotton", "patch_twill", "stretchy_knit", "cap"}
+
+    resolved_knit = resolve_embroidery_preset("stretchy_knit")
+    assert resolved_knit["row_spacing_mm"] == 0.42
+    assert resolved_knit["pull_comp_mm"] == 0.35
+    assert resolved_knit["underlay"] is True
+    assert resolved_knit["satin_max_width_mm"] == 6.0
+    assert resolved_knit["satin_split_mm"] == 6.5
+
+    overridden = resolve_embroidery_preset("stretchy_knit", {"pull_comp_mm": 0.1, "underlay": None})
+    assert overridden["pull_comp_mm"] == 0.1
+    assert overridden["underlay"] is True
+    assert overridden["row_spacing_mm"] == 0.42
+
+    with pytest.raises(ValueError, match="Unknown fabric_preset"):
+        resolve_embroidery_preset("velvet")
+
+    # Verify CLI, server, and web/src/presets.ts share the exact same defaults.
+    from cutloom import cli, server
+
+    assert cli._EMB_DEFAULTS == EMBROIDERY_DEFAULTS
+    assert server._EMB_DEFAULTS == EMBROIDERY_DEFAULTS
+
+    presets_ts = (Path(__file__).resolve().parents[1] / "web" / "src" / "presets.ts").read_text(encoding="utf-8")
+    for key in ("row_spacing_mm", "stitch_length_mm", "fill_angle_deg", "trim_jump_mm", "pull_comp_mm", "satin_max_width_mm", "satin_split_mm"):
+        m = re.search(rf"DEFAULT_EMBROIDERY_OPTIONS[\s\S]*?{key}:\s*([0-9.\-]+)", presets_ts)
+        assert m is not None, f"Missing {key} in web/src/presets.ts"
+        assert float(m.group(1)) == pytest.approx(float(EMBROIDERY_DEFAULTS[key]))
+    for preset_name, params in FABRIC_PRESETS.items():
+        block = re.search(rf"{preset_name}:\s*\{{([\s\S]*?)\}}", presets_ts)
+        assert block is not None, f"Missing preset {preset_name} in web/src/presets.ts"
+        for pk, pv in params.items():
+            if isinstance(pv, bool):
+                assert re.search(rf"{pk}:\s*{str(pv).lower()}", block.group(1))
+            else:
+                pm = re.search(rf"{pk}:\s*([0-9.\-]+)", block.group(1))
+                assert pm is not None and float(pm.group(1)) == pytest.approx(float(pv))
+
+
+def test_layer_stitch_modes_override_including_run_and_bean_outlines() -> None:
+    # Green square has a centered hole so run/bean must digitize both exterior and hole rings with a trim.
+    donut_svg = """<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80">
+      <circle cx="20" cy="22" r="12" fill="none" stroke="#1d4ed8" stroke-width="3.5"/>
+      <path d="M 46 8 L 49 8 L 49 32 L 72 32 L 72 35 L 46 35 Z" fill="#dc2626"/>
+      <path fill="#15803d" fill-rule="evenodd" d="M 10 45 L 42 45 L 42 77 L 10 77 Z M 20 55 L 32 55 L 32 67 L 20 67 Z"/>
+    </svg>"""
+    cut_res = prepare_cut(donut_svg, width_mm=80.0, palette="none")
+    id_by_hex = {lyr.color_hex.lower(): lyr.id for lyr in cut_res.layers}
+    ring_id = id_by_hex["#1d4ed8"]
+    corner_id = id_by_hex["#dc2626"]
+    hole_sq_id = id_by_hex["#15803d"]
+
+    emb_run = layers_to_embroidery(
+        cut_res.layers,
+        cut_res.width_mm,
+        cut_res.height_mm,
+        stitch_mode="auto",
+        layer_stitch_modes={
+            ring_id: "tatami",
+            corner_id: "satin",
+            hole_sq_id: "run",
+        },
+    )
+    blk_run = {b.layer_id: b for b in emb_run.blocks}
+    assert blk_run[ring_id].stitch_mode == "tatami"
+    assert not any(r == "satin" for _, _, k, r in blk_run[ring_id].points if k == "STITCH")
+    assert blk_run[corner_id].stitch_mode == "satin"
+    assert any(r == "satin" for _, _, k, r in blk_run[corner_id].points if k == "STITCH")
+
+    sq_run_pts = blk_run[hole_sq_id].points
+    assert blk_run[hole_sq_id].stitch_mode == "run"
+    sq_run_roles = {r for _, _, k, r in sq_run_pts if k == "STITCH"}
+    assert "outline" in sq_run_roles
+    assert "fill" not in sq_run_roles and "satin" not in sq_run_roles
+    # Both exterior (x near 10 or 42) and interior hole (x in [20, 32], y in [55, 67]) must be stitched.
+    assert any(x <= 11.0 or x >= 41.0 for x, _, k, r in sq_run_pts if k == "STITCH" and r == "outline")
+    assert any(19.5 <= x <= 32.5 and 54.5 <= y <= 67.5 for x, y, k, r in sq_run_pts if k == "STITCH" and r == "outline")
+    # Separated exterior and hole rings (> 2.0 mm trim_jump_mm) should include a jump between rings.
+    assert any(k == "JUMP" for _, _, k, _ in sq_run_pts)
+    assert emb_run.stats.max_step_mm <= HARD_MAX_STEP_MM
+
+    # Bean outline yields substantially more stitches than single-pass run.
+    emb_bean = layers_to_embroidery(
+        cut_res.layers,
+        cut_res.width_mm,
+        cut_res.height_mm,
+        stitch_mode="auto",
+        layer_stitch_modes={hole_sq_id: "bean"},
+    )
+    blk_bean = {b.layer_id: b for b in emb_bean.blocks}
+    assert blk_bean[hole_sq_id].stitch_mode == "bean"
+    assert blk_bean[hole_sq_id].stitch_count > blk_run[hole_sq_id].stitch_count * 2
+    assert emb_bean.stats.max_step_mm <= HARD_MAX_STEP_MM
+
+    preview = embroidery_preview_dict(emb_bean)
+    assert all("stitch_mode" in b for b in preview["blocks"])
+    assert {b["layer_id"]: b["stitch_mode"] for b in preview["blocks"]}[hole_sq_id] == "bean"
+
+    with pytest.raises(ValueError, match="Invalid stitch mode"):
+        layers_to_embroidery(
+            cut_res.layers,
+            cut_res.width_mm,
+            cut_res.height_mm,
+            layer_stitch_modes={ring_id: "zigzag"},
+        )
+    with pytest.raises(ValueError, match="non-empty"):
+        layers_to_embroidery(
+            cut_res.layers,
+            cut_res.width_mm,
+            cut_res.height_mm,
+            layer_stitch_modes={"": "tatami"},
+        )
+
+
+def test_cli_preset_parity_satin_split_and_zip_warning(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    svg_path = tmp_path / "badge.svg"
+    svg_path.write_text(MIXED_SATIN_BADGE_SVG, encoding="utf-8")
+    cut_res = prepare_cut(MIXED_SATIN_BADGE_SVG, width_mm=80.0, palette="none")
+    id_by_hex = {lyr.color_hex.lower(): lyr.id for lyr in cut_res.layers}
+    ring_id = id_by_hex["#1d4ed8"]
+    badge_id = id_by_hex["#15803d"]
+
+    runner = CliRunner()
+    help_root = runner.invoke(main, ["--help"])
+    assert "CutLoom (CutLoom)" not in help_root.output
+    assert "CutLoom / CutLoom" not in help_root.output
+
+    # Worked example parity between CLI to-embroidery and POST /api/embroidery.
+    pes_knit = tmp_path / "knit.pes"
+    res_cli = runner.invoke(
+        main,
+        [
+            "to-embroidery",
+            str(svg_path),
+            "--pes", str(pes_knit),
+            "--width-mm", "80",
+            "--palette", "none",
+            "--fabric-preset", "stretchy_knit",
+            "--layer-stitch", f"{ring_id}=tatami",
+            "--layer-stitch", f"{badge_id}=run",
+        ],
+    )
+    assert res_cli.exit_code == 0, res_cli.output
+    pat_knit, max_stitch, _, _ = _read_pattern_metrics(pes_knit)
+    assert max_stitch <= HARD_MAX_STEP_MM
+
+    app = create_app(web_dist_dir=tmp_path / "missing_dist")
+    client = TestClient(app)
+    api_res = client.post(
+        "/api/embroidery",
+        json={
+            "svg_text": MIXED_SATIN_BADGE_SVG,
+            "width_mm": 80.0,
+            "palette": "none",
+            "fabric_preset": "stretchy_knit",
+            "layer_stitch_modes": {ring_id: "tatami", badge_id: "run"},
+        },
+    )
+    assert api_res.status_code == 200, api_res.text
+    api_stitches = api_res.json()["stats"]["total_stitches"]
+    assert f"{api_stitches} stitches" in res_cli.output
+
+    # Explicit --pull-comp overrides --fabric-preset stretchy_knit.
+    pes_override = tmp_path / "override.pes"
+    res_ov = runner.invoke(
+        main,
+        [
+            "to-embroidery",
+            str(svg_path),
+            "--pes", str(pes_override),
+            "--width-mm", "80",
+            "--palette", "none",
+            "--fabric-preset", "stretchy_knit",
+            "--pull-comp", "0.1",
+            "--layer-stitch", f"{ring_id}=tatami",
+            "--layer-stitch", f"{badge_id}=run",
+        ],
+    )
+    assert res_ov.exit_code == 0, res_ov.output
+    api_ov = client.post(
+        "/api/embroidery",
+        json={
+            "svg_text": MIXED_SATIN_BADGE_SVG,
+            "width_mm": 80.0,
+            "palette": "none",
+            "fabric_preset": "stretchy_knit",
+            "pull_comp_mm": 0.1,
+            "layer_stitch_modes": {ring_id: "tatami", badge_id: "run"},
+        },
+    )
+    assert api_ov.status_code == 200, api_ov.text
+    assert f"{api_ov.json()['stats']['total_stitches']} stitches" in res_ov.output
+
+    # --satin-split parity on prep-svg, convert, and batch.
+    for cmd_name in ("prep-svg", "convert", "batch", "to-embroidery"):
+        h = runner.invoke(main, [cmd_name, "--help"])
+        assert h.exit_code == 0
+        assert "--satin-split" in h.output
+        assert "--fabric-preset" in h.output
+        assert "--layer-stitch" in h.output
+
+    # Verify prep-svg --zip logs warning instead of silently swallowing embroidery failure.
+    import cutloom.embroidery as emb_mod
+
+    def _boom(*_args, **_kwargs):
+        raise RuntimeError("forced embroidery failure")
+
+    monkeypatch.setattr(emb_mod, "layers_to_embroidery", _boom)
+    zip_path = tmp_path / "warn_pack.zip"
+    rep_path = tmp_path / "warn_report.json"
+    res_warn = runner.invoke(
+        main,
+        [
+            "prep-svg",
+            str(svg_path),
+            "--zip", str(zip_path),
+            "--report", str(rep_path),
+        ],
+    )
+    assert res_warn.exit_code == 0, res_warn.output
+    assert "[WARN]" in res_warn.output
+    assert "forced embroidery failure" in res_warn.output
+    assert zip_path.is_file() and zip_path.stat().st_size > 0
+    rep_data = json.loads(rep_path.read_text(encoding="utf-8"))
+    assert any("forced embroidery failure" in w for w in rep_data.get("warnings", []))
+
+    # Malformed or invalid --layer-stitch and invalid --satin-split on --zip fail cleanly.
+    res_bad = runner.invoke(main, ["to-embroidery", str(svg_path), "--layer-stitch", "missing_equals"])
+    assert res_bad.exit_code != 0
+    res_bad_mode = runner.invoke(
+        main,
+        ["prep-svg", str(svg_path), "--zip", str(tmp_path / "bad.zip"), "--layer-stitch", f"{ring_id}=zigzag"],
+    )
+    assert res_bad_mode.exit_code != 0
+    monkeypatch.undo()
+    res_bad_split = runner.invoke(
+        main,
+        ["prep-svg", str(svg_path), "--zip", str(tmp_path / "bad2.zip"), "--satin-split", "99"],
+    )
+    assert res_bad_split.exit_code != 0

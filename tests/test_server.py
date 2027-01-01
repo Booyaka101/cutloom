@@ -742,6 +742,86 @@ def test_layer_editing_and_backing_and_embroidery_v2_validation(tmp_path: Path) 
     assert "#123456" in colors
 
 
+def test_embroidery_presets_layer_modes_and_symmetric_unknown_keys(tmp_path: Path) -> None:
+    app = create_app(web_dist_dir=tmp_path / "missing_dist")
+    client = TestClient(app)
+
+    # /api/palettes exposes fabric_presets catalog.
+    pal_body = client.get("/api/palettes").json()
+    presets = pal_body["fabric_presets"]
+    assert set(presets) == {"light_cotton", "patch_twill", "stretchy_knit", "cap"}
+    assert presets["stretchy_knit"]["label"] == "Stretchy Knit"
+    assert presets["stretchy_knit"]["pull_comp_mm"] == 0.35
+
+    prep = client.post("/api/prep-svg", json={"svg_text": SAMPLE_SVG, "width_mm": 80.0})
+    assert prep.status_code == 200
+    job_id = prep.json()["job_id"]
+    first_layer_id = prep.json()["layers"][0]["id"]
+
+    # Unified defaults match EMBROIDERY_DEFAULTS (0.4 / 3.5 / 2.0 / 6.5 / 7.0).
+    base_emb = client.post("/api/embroidery", json={"job_id": job_id})
+    assert base_emb.status_code == 200, base_emb.text
+    base_opts = base_emb.json()["options"]
+    assert base_opts["row_spacing_mm"] == 0.4
+    assert base_opts["stitch_length_mm"] == 3.5
+    assert base_opts["trim_jump_mm"] == 2.0
+    assert base_opts["satin_max_width_mm"] == 6.5
+    assert base_opts["satin_split_mm"] == 7.0
+
+    # Symmetric unknown-key validation for both job_id and svg_text requests.
+    assert client.post("/api/embroidery", json={"job_id": job_id, "bogus_key": 1}).status_code == 400
+    assert client.post("/api/embroidery", json={"job_id": job_id, "offset_mm": 2.0}).status_code == 400
+    assert client.post("/api/embroidery", json={"svg_text": SAMPLE_SVG, "bogus_key": 1}).status_code == 400
+    # Valid cut-prep keys remain allowed when svg_text is supplied.
+    svg_emb = client.post(
+        "/api/embroidery",
+        json={
+            "svg_text": SAMPLE_SVG,
+            "filename": "badge.svg",
+            "width_mm": 80.0,
+            "mode": "punch-through",
+            "fabric_preset": "stretchy_knit",
+            "layer_stitch_modes": {first_layer_id: "bean"},
+        },
+    )
+    assert svg_emb.status_code == 200, svg_emb.text
+    svg_opts = svg_emb.json()["options"]
+    assert svg_opts["fabric_preset"] == "stretchy_knit"
+    assert svg_opts["row_spacing_mm"] == 0.42
+    assert svg_opts["pull_comp_mm"] == 0.35
+    assert svg_opts["satin_max_width_mm"] == 6.0
+    assert svg_opts["satin_split_mm"] == 6.5
+    assert svg_opts["layer_stitch_modes"] == {first_layer_id: "bean"}
+    blocks_by_id = {b["layer_id"]: b for b in svg_emb.json()["blocks"]}
+    assert blocks_by_id[first_layer_id]["stitch_mode"] == "bean"
+
+    # Explicit pull_comp_mm overrides fabric_preset value.
+    ov_emb = client.post(
+        "/api/embroidery",
+        json={
+            "job_id": job_id,
+            "fabric_preset": "stretchy_knit",
+            "pull_comp_mm": 0.1,
+        },
+    )
+    assert ov_emb.status_code == 200, ov_emb.text
+    ov_opts = ov_emb.json()["options"]
+    assert ov_opts["pull_comp_mm"] == 0.1
+    assert ov_opts["row_spacing_mm"] == 0.42
+    assert ov_opts["satin_max_width_mm"] == 6.0
+
+    # Invalid fabric_preset and layer_stitch_modes return HTTP 400.
+    assert client.post("/api/embroidery", json={"job_id": job_id, "fabric_preset": "denim"}).status_code == 400
+    assert client.post("/api/embroidery", json={"job_id": job_id, "layer_stitch_modes": ["bad"]}).status_code == 400
+    assert (
+        client.post(
+            "/api/embroidery",
+            json={"job_id": job_id, "layer_stitch_modes": {first_layer_id: "zigzag"}},
+        ).status_code
+        == 400
+    )
+
+
 
 
 

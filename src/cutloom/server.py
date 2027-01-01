@@ -67,6 +67,73 @@ _ALLOWED_SCORE_STITCH_TYPES = ("run", "bean")
 _ALLOWED_STITCH_MODES = ("auto", "tatami", "satin")
 _ALLOWED_EMB_PALETTES = ("none", "dmc", "madeira")
 _EMB_DOWNLOAD_KINDS = ("pes", "dst", "jef", "vp3", "exp", "xxx")
+_CUT_OPTION_KEYS = (
+    "width_mm",
+    "mode",
+    "num_colors",
+    "min_sliver_mm",
+    "drop_slivers",
+    "drop_sliver_ids",
+    "registration_marks",
+    "weeding_box",
+    "strip_bg",
+    "palette",
+    "fit_curves",
+    "score_strokes",
+    "gradient_bands",
+    "outline_text",
+    "offset_mm",
+    "kerf_mm",
+    "mirror_x",
+    "rotate_deg",
+    "exclude_layer_ids",
+    "merge_layer_groups",
+    "layer_color_overrides",
+    "layer_order",
+    "add_backing_layer",
+    "backing_offset_mm",
+    "backing_color_hex",
+    "copies",
+    "copy_gap_mm",
+    "sheet_width_mm",
+)
+_EMB_BODY_KEYS = frozenset(
+    {
+        "job_id",
+        "fabric_preset",
+        "layer_stitch_modes",
+        "row_spacing_mm",
+        "stitch_length_mm",
+        "fill_angle_deg",
+        "trim_jump_mm",
+        "include_perimeter",
+        "underlay",
+        "pull_comp_mm",
+        "lock_stitches",
+        "score_stitch_type",
+        "stitch_mode",
+        "satin_max_width_mm",
+        "satin_split_mm",
+        "palette",
+    }
+)
+try:
+    from cutloom.embroidery import EMBROIDERY_DEFAULTS as _EMB_DEFAULTS
+except ImportError:
+    _EMB_DEFAULTS = {
+        "row_spacing_mm": 0.4,
+        "stitch_length_mm": 3.5,
+        "fill_angle_deg": 45.0,
+        "trim_jump_mm": 2.0,
+        "include_perimeter": True,
+        "underlay": True,
+        "pull_comp_mm": 0.0,
+        "lock_stitches": True,
+        "score_stitch_type": "run",
+        "stitch_mode": "auto",
+        "satin_max_width_mm": 6.5,
+        "satin_split_mm": 7.0,
+    }
 _HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 _THUMBNAIL_CACHE: dict[str, str] = {}
 _ALLOWED_DOWNLOAD_KINDS = {
@@ -964,19 +1031,21 @@ def _generate_embroidery_for_entry(
     entry: _JobEntry,
     *,
     job_id: str,
-    row_spacing_mm: float = 0.45,
-    stitch_length_mm: float = 3.2,
-    fill_angle_deg: float = 45.0,
-    trim_jump_mm: float = 3.0,
-    include_perimeter: bool = True,
-    underlay: bool = True,
-    pull_comp_mm: float = 0.0,
-    lock_stitches: bool = True,
-    score_stitch_type: str = "run",
-    stitch_mode: str = "auto",
-    satin_max_width_mm: float = 6.5,
-    satin_split_mm: float = 7.0,
+    row_spacing_mm: float = _EMB_DEFAULTS["row_spacing_mm"],
+    stitch_length_mm: float = _EMB_DEFAULTS["stitch_length_mm"],
+    fill_angle_deg: float = _EMB_DEFAULTS["fill_angle_deg"],
+    trim_jump_mm: float = _EMB_DEFAULTS["trim_jump_mm"],
+    include_perimeter: bool = _EMB_DEFAULTS["include_perimeter"],
+    underlay: bool = _EMB_DEFAULTS["underlay"],
+    pull_comp_mm: float = _EMB_DEFAULTS["pull_comp_mm"],
+    lock_stitches: bool = _EMB_DEFAULTS["lock_stitches"],
+    score_stitch_type: str = _EMB_DEFAULTS["score_stitch_type"],
+    stitch_mode: str = _EMB_DEFAULTS["stitch_mode"],
+    satin_max_width_mm: float = _EMB_DEFAULTS["satin_max_width_mm"],
+    satin_split_mm: float = _EMB_DEFAULTS["satin_split_mm"],
     palette: str | None = None,
+    fabric_preset: str | None = None,
+    layer_stitch_modes: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     if not _embroidery_available():
         raise HTTPException(
@@ -1001,6 +1070,7 @@ def _generate_embroidery_for_entry(
     if palette and palette.lower() in ("dmc", "madeira"):
         eff_palette = palette.lower()
 
+    norm_layer_modes = dict(layer_stitch_modes) if layer_stitch_modes else {}
     entry.emb_options = {
         "row_spacing_mm": row_spacing_mm,
         "stitch_length_mm": stitch_length_mm,
@@ -1015,6 +1085,8 @@ def _generate_embroidery_for_entry(
         "satin_max_width_mm": satin_max_width_mm,
         "satin_split_mm": satin_split_mm,
         "palette": eff_palette or "none",
+        "fabric_preset": fabric_preset,
+        "layer_stitch_modes": norm_layer_modes,
     }
 
     try:
@@ -1037,6 +1109,7 @@ def _generate_embroidery_for_entry(
             satin_max_width_mm=satin_max_width_mm,
             satin_split_mm=satin_split_mm,
             thread_palette=eff_palette,
+            layer_stitch_modes=norm_layer_modes or None,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -1408,38 +1481,8 @@ def _normalize_progress_event(*args: Any, **kwargs: Any) -> dict[str, Any]:
 
 
 def _collect_raw_options(mapping: Any) -> dict[str, Any]:
-    keys = (
-        "width_mm",
-        "mode",
-        "num_colors",
-        "min_sliver_mm",
-        "drop_slivers",
-        "drop_sliver_ids",
-        "registration_marks",
-        "weeding_box",
-        "strip_bg",
-        "palette",
-        "fit_curves",
-        "score_strokes",
-        "gradient_bands",
-        "outline_text",
-        "offset_mm",
-        "kerf_mm",
-        "mirror_x",
-        "rotate_deg",
-        "exclude_layer_ids",
-        "merge_layer_groups",
-        "layer_color_overrides",
-        "layer_order",
-        "add_backing_layer",
-        "backing_offset_mm",
-        "backing_color_hex",
-        "copies",
-        "copy_gap_mm",
-        "sheet_width_mm",
-    )
     out: dict[str, Any] = {}
-    for k in keys:
+    for k in _CUT_OPTION_KEYS:
         if hasattr(mapping, "getlist") and k in ("drop_sliver_ids", "exclude_layer_ids", "layer_order"):
             items = mapping.getlist(k)
             if len(items) > 1:
@@ -1515,7 +1558,7 @@ def create_app(
     dist_dir = (web_dist_dir or _DEFAULT_WEB_DIST).resolve()
     demos_path = (demo_dir or _DEFAULT_DEMO_DIR).resolve()
     store = _JobStore()
-    application = FastAPI(title="CutLoom API", version="0.4.0")
+    application = FastAPI(title="CutLoom API", version="0.5.0")
     application.state.job_store = store
 
     @application.get("/api/health")
@@ -1540,7 +1583,14 @@ def create_app(
             }
             for p in list_palettes()
         }
-        return {"palettes": palettes_map}
+        fabric_presets: dict[str, dict[str, Any]] = {}
+        try:
+            from cutloom.embroidery import list_fabric_presets
+
+            fabric_presets = list_fabric_presets()
+        except ImportError:
+            fabric_presets = {}
+        return {"palettes": palettes_map, "fabric_presets": fabric_presets}
 
     @application.get("/api/demos")
     def list_demos() -> list[dict[str, Any]]:
@@ -1685,60 +1735,117 @@ def create_app(
             raise HTTPException(status_code=400, detail="JSON body must be an object.")
 
         job_id = str(body.get("job_id") or "").strip()
-        emb_keys = {
-            "job_id",
-            "row_spacing_mm",
-            "stitch_length_mm",
-            "fill_angle_deg",
-            "trim_jump_mm",
-            "include_perimeter",
-            "underlay",
-            "pull_comp_mm",
-            "lock_stitches",
-            "score_stitch_type",
-            "stitch_mode",
-            "satin_max_width_mm",
-            "satin_split_mm",
-            "palette",
-        }
+        has_svg_text = bool(body.get("svg_text"))
         if job_id:
-            unknown = sorted(set(body.keys()) - emb_keys)
-            if unknown:
+            allowed_keys = _EMB_BODY_KEYS
+        elif has_svg_text:
+            allowed_keys = _EMB_BODY_KEYS | set(_CUT_OPTION_KEYS) | {"svg_text", "filename"}
+        else:
+            raise HTTPException(status_code=400, detail="Provide 'job_id' or 'svg_text'.")
+
+        unknown = sorted(set(body.keys()) - allowed_keys)
+        if unknown:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Unknown parameter(s) for /api/embroidery: {', '.join(unknown)}.",
+            )
+
+        preset_raw = body.get("fabric_preset")
+        fabric_preset: str | None = None
+        if preset_raw is not None and str(preset_raw).strip().lower() not in ("", "none", "null"):
+            fabric_preset = str(preset_raw).strip().lower()
+
+        raw_layer_modes = body.get("layer_stitch_modes")
+        layer_stitch_modes: dict[str, str] | None = None
+        if raw_layer_modes is not None and raw_layer_modes != "" and raw_layer_modes != {}:
+            if not isinstance(raw_layer_modes, dict):
                 raise HTTPException(
                     status_code=400,
-                    detail=f"Unknown parameter(s) for /api/embroidery: {', '.join(unknown)}.",
+                    detail="'layer_stitch_modes' must be an object mapping layer ID to stitch mode.",
                 )
+            try:
+                from cutloom.embroidery import normalize_layer_stitch_modes
+
+                layer_stitch_modes = normalize_layer_stitch_modes(raw_layer_modes)
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+        try:
+            from cutloom.embroidery import resolve_embroidery_preset
+
+            resolved_defaults = resolve_embroidery_preset(fabric_preset)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
         row_spacing_mm = _parse_float(
-            body.get("row_spacing_mm"), 0.45, name="row_spacing_mm", minimum=0.15, maximum=2.0
+            body.get("row_spacing_mm"),
+            float(resolved_defaults["row_spacing_mm"]),
+            name="row_spacing_mm",
+            minimum=0.15,
+            maximum=2.0,
         )
         stitch_length_mm = _parse_float(
-            body.get("stitch_length_mm"), 3.2, name="stitch_length_mm", minimum=1.0, maximum=8.0
+            body.get("stitch_length_mm"),
+            float(resolved_defaults["stitch_length_mm"]),
+            name="stitch_length_mm",
+            minimum=1.0,
+            maximum=8.0,
         )
         fill_angle_deg = _parse_float(
-            body.get("fill_angle_deg"), 45.0, name="fill_angle_deg", minimum=-180.0, maximum=180.0
+            body.get("fill_angle_deg"),
+            float(resolved_defaults["fill_angle_deg"]),
+            name="fill_angle_deg",
+            minimum=-180.0,
+            maximum=180.0,
         )
         trim_jump_mm = _parse_float(
-            body.get("trim_jump_mm"), 3.0, name="trim_jump_mm", minimum=0.5, maximum=11.5
+            body.get("trim_jump_mm"),
+            float(resolved_defaults["trim_jump_mm"]),
+            name="trim_jump_mm",
+            minimum=0.5,
+            maximum=11.5,
         )
         pull_comp_mm = _parse_float(
-            body.get("pull_comp_mm"), 0.0, name="pull_comp_mm", minimum=0.0, maximum=1.0
+            body.get("pull_comp_mm"),
+            float(resolved_defaults["pull_comp_mm"]),
+            name="pull_comp_mm",
+            minimum=0.0,
+            maximum=1.0,
         )
         satin_max_width_mm = _parse_float(
-            body.get("satin_max_width_mm"), 6.5, name="satin_max_width_mm", minimum=1.0, maximum=20.0
+            body.get("satin_max_width_mm"),
+            float(resolved_defaults["satin_max_width_mm"]),
+            name="satin_max_width_mm",
+            minimum=1.0,
+            maximum=20.0,
         )
         satin_split_mm = _parse_float(
-            body.get("satin_split_mm"), 7.0, name="satin_split_mm", minimum=2.0, maximum=11.5
+            body.get("satin_split_mm"),
+            float(resolved_defaults["satin_split_mm"]),
+            name="satin_split_mm",
+            minimum=2.0,
+            maximum=11.5,
         )
-        include_perimeter = _parse_bool(body.get("include_perimeter"), True)
-        underlay = _parse_bool(body.get("underlay"), True)
-        lock_stitches = _parse_bool(body.get("lock_stitches"), True)
-        score_stitch_type = str(body.get("score_stitch_type") or "run").strip().lower()
+        include_perimeter = _parse_bool(
+            body.get("include_perimeter"), bool(resolved_defaults["include_perimeter"])
+        )
+        underlay = _parse_bool(body.get("underlay"), bool(resolved_defaults["underlay"]))
+        lock_stitches = _parse_bool(
+            body.get("lock_stitches"), bool(resolved_defaults["lock_stitches"])
+        )
+        score_stitch_type = (
+            str(body.get("score_stitch_type") or resolved_defaults["score_stitch_type"])
+            .strip()
+            .lower()
+        )
         if score_stitch_type not in _ALLOWED_SCORE_STITCH_TYPES:
             raise HTTPException(
                 status_code=400,
                 detail="Invalid 'score_stitch_type'. Expected 'run' or 'bean'.",
             )
-        stitch_mode = str(body.get("stitch_mode") or "auto").strip().lower()
+        stitch_mode = (
+            str(body.get("stitch_mode") or resolved_defaults["stitch_mode"]).strip().lower()
+        )
         if stitch_mode not in _ALLOWED_STITCH_MODES:
             raise HTTPException(
                 status_code=400,
@@ -1760,7 +1867,7 @@ def create_app(
             entry = store.get_entry(job_id)
             if entry is None:
                 raise HTTPException(status_code=404, detail="Job not found or expired.")
-        elif body.get("svg_text"):
+        else:
             raw_svg = str(body["svg_text"])
             if not _looks_like_svg(raw_svg):
                 raise HTTPException(status_code=400, detail="Input does not look like an SVG document.")
@@ -1769,8 +1876,6 @@ def create_app(
             job_id = prep["job_id"]
             entry = store.get_entry(job_id)
             assert entry is not None
-        else:
-            raise HTTPException(status_code=400, detail="Provide 'job_id' or 'svg_text'.")
 
         preview = _generate_embroidery_for_entry(
             entry,
@@ -1788,6 +1893,8 @@ def create_app(
             satin_max_width_mm=satin_max_width_mm,
             satin_split_mm=satin_split_mm,
             palette=palette,
+            fabric_preset=fabric_preset,
+            layer_stitch_modes=layer_stitch_modes,
         )
         preview["job_id"] = job_id
         return JSONResponse(content=preview)
@@ -2175,19 +2282,21 @@ def create_app(
             _generate_embroidery_for_entry(
                 entry,
                 job_id=job_id,
-                row_spacing_mm=float(saved.get("row_spacing_mm", 0.45)),
-                stitch_length_mm=float(saved.get("stitch_length_mm", 3.2)),
-                fill_angle_deg=float(saved.get("fill_angle_deg", 45.0)),
-                trim_jump_mm=float(saved.get("trim_jump_mm", 3.0)),
-                include_perimeter=bool(saved.get("include_perimeter", True)),
-                underlay=bool(saved.get("underlay", True)),
-                pull_comp_mm=float(saved.get("pull_comp_mm", 0.0)),
-                lock_stitches=bool(saved.get("lock_stitches", True)),
-                score_stitch_type=str(saved.get("score_stitch_type", "run")),
-                stitch_mode=str(saved.get("stitch_mode", "auto")),
-                satin_max_width_mm=float(saved.get("satin_max_width_mm", 6.5)),
-                satin_split_mm=float(saved.get("satin_split_mm", 7.0)),
+                row_spacing_mm=float(saved.get("row_spacing_mm", _EMB_DEFAULTS["row_spacing_mm"])),
+                stitch_length_mm=float(saved.get("stitch_length_mm", _EMB_DEFAULTS["stitch_length_mm"])),
+                fill_angle_deg=float(saved.get("fill_angle_deg", _EMB_DEFAULTS["fill_angle_deg"])),
+                trim_jump_mm=float(saved.get("trim_jump_mm", _EMB_DEFAULTS["trim_jump_mm"])),
+                include_perimeter=bool(saved.get("include_perimeter", _EMB_DEFAULTS["include_perimeter"])),
+                underlay=bool(saved.get("underlay", _EMB_DEFAULTS["underlay"])),
+                pull_comp_mm=float(saved.get("pull_comp_mm", _EMB_DEFAULTS["pull_comp_mm"])),
+                lock_stitches=bool(saved.get("lock_stitches", _EMB_DEFAULTS["lock_stitches"])),
+                score_stitch_type=str(saved.get("score_stitch_type", _EMB_DEFAULTS["score_stitch_type"])),
+                stitch_mode=str(saved.get("stitch_mode", _EMB_DEFAULTS["stitch_mode"])),
+                satin_max_width_mm=float(saved.get("satin_max_width_mm", _EMB_DEFAULTS["satin_max_width_mm"])),
+                satin_split_mm=float(saved.get("satin_split_mm", _EMB_DEFAULTS["satin_split_mm"])),
                 palette=default_pal,
+                fabric_preset=saved.get("fabric_preset"),
+                layer_stitch_modes=saved.get("layer_stitch_modes"),
             )
 
         if not file_path.is_file():
