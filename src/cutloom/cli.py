@@ -125,7 +125,14 @@ def _parse_layer_stitch_args(entries: tuple[str, ...]) -> dict[str, str] | None:
                 f"Invalid --layer-stitch '{raw}'. Expected non-empty LAYER_ID=MODE."
             )
         mapping[layer_id] = mode
-    return mapping
+    try:
+        from cutloom.embroidery import normalize_layer_stitch_modes
+
+        return normalize_layer_stitch_modes(mapping)
+    except ImportError:
+        return mapping
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
 
 
 def _embroidery_tuning_options(fn: Any) -> Any:
@@ -413,6 +420,8 @@ def _write_outputs(
                     },
                 )
                 emb_result = layers_to_embroidery(cut_result.layers, **emb_kwargs)
+            except ValueError:
+                raise
             except Exception as exc:
                 emb_result = None
                 msg = f"ZIP embroidery bundle skipped: {exc}"

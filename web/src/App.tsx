@@ -792,6 +792,7 @@ export default function App() {
       setSourceKind("svg");
       setRefImageFile(null);
       setOptions(next);
+      setEmbOptions((prev) => ({ ...prev, layer_stitch_modes: {} }));
       setDrafts(draftsFromOptions(next, candidates, 1.0));
       replaceObjectUrl(
         `data:image/svg+xml;charset=utf-8,${encodeURIComponent(SAMPLE_DEMO_SVG)}`

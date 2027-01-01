@@ -663,6 +663,17 @@ def test_cli_preset_parity_satin_split_and_zip_warning(tmp_path: Path, monkeypat
     rep_data = json.loads(rep_path.read_text(encoding="utf-8"))
     assert any("forced embroidery failure" in w for w in rep_data.get("warnings", []))
 
-    # Malformed --layer-stitch fails cleanly.
+    # Malformed or invalid --layer-stitch and invalid --satin-split on --zip fail cleanly.
     res_bad = runner.invoke(main, ["to-embroidery", str(svg_path), "--layer-stitch", "missing_equals"])
     assert res_bad.exit_code != 0
+    res_bad_mode = runner.invoke(
+        main,
+        ["prep-svg", str(svg_path), "--zip", str(tmp_path / "bad.zip"), "--layer-stitch", f"{ring_id}=zigzag"],
+    )
+    assert res_bad_mode.exit_code != 0
+    monkeypatch.undo()
+    res_bad_split = runner.invoke(
+        main,
+        ["prep-svg", str(svg_path), "--zip", str(tmp_path / "bad2.zip"), "--satin-split", "99"],
+    )
+    assert res_bad_split.exit_code != 0

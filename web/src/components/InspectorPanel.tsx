@@ -1352,9 +1352,11 @@ export function InspectorPanel(props: InspectorPanelProps) {
                             {showCode ? `${b.thread_code} ` : ""}
                             {nameText}
                           </span>
-                          {b.stitch_mode && (
-                            <span className="emb-mode-pill">{b.stitch_mode}</span>
-                          )}
+                          <span>
+                            {b.stitch_mode ? (
+                              <span className="emb-mode-pill">{b.stitch_mode}</span>
+                            ) : null}
+                          </span>
                           <span>{b.stitch_count}</span>
                         </div>
                       );
