@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import {
   ENVELOPE_PRESETS,
+  FABRIC_PRESET_OPTIONS,
+  LAYER_STITCH_OPTIONS,
   PALETTE_OPTIONS,
   THREAD_PALETTE_OPTIONS,
   TRACER_OPTIONS,
@@ -10,7 +12,9 @@ import type {
   EmbroideryFormat,
   EmbroideryOptions,
   EmbroideryPreview,
+  FabricPresetId,
   InspectorTab,
+  LayerStitchMode,
   PaletteCatalogEntry,
   PrepResponse,
   ScoreStitchType,
@@ -924,6 +928,32 @@ export function InspectorPanel(props: InspectorPanelProps) {
         {activeTab === "embroidery" && (
           <section className="insp-pane">
             <div className="setup-grid">
+              <label className="setup-field full" htmlFor="emb-fabric-preset">
+                <span
+                  className="setup-label"
+                  title="Apply coordinated density, pull compensation, underlay, and satin limits for common fabrics"
+                >
+                  Fabric preset
+                </span>
+                <select
+                  id="emb-fabric-preset"
+                  className="setup-select"
+                  value={embOptions.fabric_preset}
+                  onChange={(e) =>
+                    onEmbOptionChange(
+                      "fabric_preset",
+                      e.target.value as FabricPresetId
+                    )
+                  }
+                >
+                  {FABRIC_PRESET_OPTIONS.map((opt) => (
+                    <option key={opt.value || "custom"} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
               <div className="setup-field full">
                 <span className="setup-label" title="Auto routes narrow strokes (1.0 mm to Satin Max W) to satin columns and wide areas to tatami fill">
                   Stitch mode
@@ -1182,6 +1212,65 @@ export function InspectorPanel(props: InspectorPanelProps) {
               </label>
             </div>
 
+            {layers.length > 0 && (
+              <div className="sub-section">
+                <div className="emb-subhead-bar">
+                  <div className="insp-subhead" style={{ marginBottom: 0 }}>
+                    Layer Overrides
+                  </div>
+                  {Object.keys(embOptions.layer_stitch_modes).length > 0 && (
+                    <button
+                      type="button"
+                      className="insp-link-btn"
+                      onClick={() => onEmbOptionChange("layer_stitch_modes", {})}
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+                <div className="emb-layer-override-list">
+                  {layers.map((layer) => {
+                    const current = embOptions.layer_stitch_modes[layer.id] ?? "";
+                    return (
+                      <div key={layer.id} className="emb-layer-override-row">
+                        <span
+                          className="swatch"
+                          style={{ background: layer.color_hex }}
+                        />
+                        <span
+                          className="emb-layer-override-name"
+                          title={`${layer.id} (${layer.color_hex.toUpperCase()})`}
+                        >
+                          {layer.swatch_name || layer.id}
+                        </span>
+                        <select
+                          className="setup-select emb-layer-mode-select"
+                          aria-label={`Stitch mode override for ${layer.name}`}
+                          value={current}
+                          onChange={(e) => {
+                            const val = e.target.value as "" | LayerStitchMode;
+                            const next = { ...embOptions.layer_stitch_modes };
+                            if (val === "") {
+                              delete next[layer.id];
+                            } else {
+                              next[layer.id] = val;
+                            }
+                            onEmbOptionChange("layer_stitch_modes", next);
+                          }}
+                        >
+                          {LAYER_STITCH_OPTIONS.map((opt) => (
+                            <option key={opt.value || "default"} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {embroideryBusy && (
               <div className="insp-muted" style={{ marginTop: 8 }}>
                 Digitizing stitches...
@@ -1263,6 +1352,9 @@ export function InspectorPanel(props: InspectorPanelProps) {
                             {showCode ? `${b.thread_code} ` : ""}
                             {nameText}
                           </span>
+                          {b.stitch_mode && (
+                            <span className="emb-mode-pill">{b.stitch_mode}</span>
+                          )}
                           <span>{b.stitch_count}</span>
                         </div>
                       );

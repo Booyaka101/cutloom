@@ -14,6 +14,15 @@ export type ScoreStitchType = "run" | "bean";
 
 export type StitchMode = "auto" | "tatami" | "satin";
 
+export type LayerStitchMode = "auto" | "tatami" | "satin" | "run" | "bean";
+
+export type FabricPresetId =
+  | ""
+  | "light_cotton"
+  | "patch_twill"
+  | "stretchy_knit"
+  | "cap";
+
 export type EmbroideryFormat = "pes" | "dst" | "jef" | "vp3" | "exp" | "xxx";
 
 export interface CutOptions {
@@ -50,8 +59,10 @@ export interface CutOptions {
 }
 
 export interface EmbroideryOptions {
+  fabric_preset: FabricPresetId;
   palette: ThreadPaletteMode;
   stitch_mode: StitchMode;
+  layer_stitch_modes: Record<string, LayerStitchMode>;
   satin_max_width_mm: number;
   satin_split_mm: number;
   row_spacing_mm: number;
@@ -161,6 +172,7 @@ export interface StitchBlock {
   thread_code?: string;
   thread_name?: string;
   stitch_count: number;
+  stitch_mode?: string;
   points: StitchPoint[];
 }
 

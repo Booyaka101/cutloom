@@ -14,6 +14,33 @@ import click
 
 from cutloom.inference.engine import DEFAULT_MODEL_ID, LOW_VRAM_THRESHOLD_GB
 
+try:
+    from cutloom.embroidery import (
+        EMBROIDERY_DEFAULTS as _EMB_DEFAULTS,
+        FABRIC_PRESETS as _FABRIC_PRESETS,
+    )
+except ImportError:
+    _EMB_DEFAULTS = {
+        "row_spacing_mm": 0.4,
+        "stitch_length_mm": 3.5,
+        "fill_angle_deg": 45.0,
+        "trim_jump_mm": 2.0,
+        "include_perimeter": True,
+        "underlay": True,
+        "pull_comp_mm": 0.0,
+        "lock_stitches": True,
+        "score_stitch_type": "run",
+        "stitch_mode": "auto",
+        "satin_max_width_mm": 6.5,
+        "satin_split_mm": 7.0,
+    }
+    _FABRIC_PRESETS = {
+        "light_cotton": {},
+        "patch_twill": {},
+        "stretchy_knit": {},
+        "cap": {},
+    }
+
 if TYPE_CHECKING:
     from cutloom.cam.cutprep import CutPrepResult
     from cutloom.svg.sanitize import SanitizeReport
@@ -81,6 +108,70 @@ def _cut_options(fn: Any) -> Any:
     return fn
 
 
+def _parse_layer_stitch_args(entries: tuple[str, ...]) -> dict[str, str] | None:
+    if not entries:
+        return None
+    mapping: dict[str, str] = {}
+    for raw in entries:
+        if "=" not in raw:
+            raise click.ClickException(
+                f"Invalid --layer-stitch '{raw}'. Expected LAYER_ID=MODE."
+            )
+        layer_id, mode = raw.split("=", 1)
+        layer_id = layer_id.strip()
+        mode = mode.strip().lower()
+        if not layer_id or not mode:
+            raise click.ClickException(
+                f"Invalid --layer-stitch '{raw}'. Expected non-empty LAYER_ID=MODE."
+            )
+        mapping[layer_id] = mode
+    return mapping
+
+
+def _embroidery_tuning_options(fn: Any) -> Any:
+    """Attach shared stitch mode, satin limits, fabric preset, and per-layer override flags."""
+    preset_choices = list(_FABRIC_PRESETS.keys())
+    options = [
+        click.option(
+            "--stitch-mode",
+            default=None,
+            type=click.Choice(["auto", "tatami", "satin"], case_sensitive=False),
+            help=f"Polygon stitch routing mode (default: {_EMB_DEFAULTS['stitch_mode']}).",
+        ),
+        click.option(
+            "--satin-max-width",
+            "satin_max_width_mm",
+            default=None,
+            type=float,
+            help=f"Maximum stroke width (mm) routed to satin columns in auto mode (default: {_EMB_DEFAULTS['satin_max_width_mm']}).",
+        ),
+        click.option(
+            "--satin-split",
+            "satin_split_mm",
+            default=None,
+            type=float,
+            help=f"Split satin stitches wider than this threshold in mm (default: {_EMB_DEFAULTS['satin_split_mm']}).",
+        ),
+        click.option(
+            "--fabric-preset",
+            "fabric_preset",
+            default=None,
+            type=click.Choice(preset_choices, case_sensitive=False),
+            help="Fabric stabilization preset adjusting density, pull comp, underlay, and satin caps.",
+        ),
+        click.option(
+            "--layer-stitch",
+            "layer_stitch",
+            multiple=True,
+            type=str,
+            help="Override stitch mode per layer as LAYER_ID=MODE (auto|tatami|satin|run|bean). Repeatable.",
+        ),
+    ]
+    for option in reversed(options):
+        fn = option(fn)
+    return fn
+
+
 def _embroidery_output_options(fn: Any) -> Any:
     """Attach shared multi-format embroidery output and auto-satin flags."""
     options = [
@@ -90,22 +181,8 @@ def _embroidery_output_options(fn: Any) -> Any:
         click.option("--vp3", "out_vp3", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Output Husqvarna Viking / Pfaff .VP3 embroidery path."),
         click.option("--exp", "out_exp", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Output Melco / Bernina .EXP embroidery path."),
         click.option("--xxx", "out_xxx", type=click.Path(dir_okay=False, path_type=Path), default=None, help="Output Singer .XXX embroidery path."),
-        click.option(
-            "--stitch-mode",
-            default="auto",
-            show_default=True,
-            type=click.Choice(["auto", "tatami", "satin"], case_sensitive=False),
-            help="Polygon stitch routing mode (auto routes narrow strokes to satin columns).",
-        ),
-        click.option(
-            "--satin-max-width",
-            "satin_max_width_mm",
-            default=6.5,
-            show_default=True,
-            type=float,
-            help="Maximum stroke width (mm) routed to satin columns in auto mode.",
-        ),
     ]
+    fn = _embroidery_tuning_options(fn)
     for option in reversed(options):
         fn = option(fn)
     return fn
@@ -144,6 +221,38 @@ def _collect_emb_paths(
     return {fmt: path for fmt, path in raw.items() if path is not None}
 
 
+def _resolve_cli_emb_kwargs(
+    *,
+    density_mm: float | None = None,
+    underlay: bool | None = None,
+    pull_comp_mm: float | None = None,
+    score_stitch_type: str | None = None,
+    stitch_mode: str | None = None,
+    satin_max_width_mm: float | None = None,
+    satin_split_mm: float | None = None,
+    fabric_preset: str | None = None,
+    layer_stitch_modes: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    from cutloom.embroidery import resolve_embroidery_preset
+
+    resolved = resolve_embroidery_preset(
+        fabric_preset,
+        {
+            "row_spacing_mm": density_mm,
+            "underlay": underlay,
+            "pull_comp_mm": pull_comp_mm,
+            "score_stitch_type": score_stitch_type.lower() if score_stitch_type else None,
+            "stitch_mode": stitch_mode.lower() if stitch_mode else None,
+            "satin_max_width_mm": satin_max_width_mm,
+            "satin_split_mm": satin_split_mm,
+        },
+    )
+    resolved["density_mm"] = resolved["row_spacing_mm"]
+    if layer_stitch_modes:
+        resolved["layer_stitch_modes"] = layer_stitch_modes
+    return resolved
+
+
 def _write_embroidery_outputs(
     cut_result: CutPrepResult,
     *,
@@ -153,13 +262,15 @@ def _write_embroidery_outputs(
     out_vp3: Path | None = None,
     out_exp: Path | None = None,
     out_xxx: Path | None = None,
-    density_mm: float = 0.4,
-    underlay: bool = True,
-    pull_comp_mm: float = 0.0,
-    score_stitch_type: str = "run",
-    stitch_mode: str = "auto",
-    satin_max_width_mm: float = 6.5,
-    satin_split_mm: float = 7.0,
+    density_mm: float | None = None,
+    underlay: bool | None = None,
+    pull_comp_mm: float | None = None,
+    score_stitch_type: str | None = None,
+    stitch_mode: str | None = None,
+    satin_max_width_mm: float | None = None,
+    satin_split_mm: float | None = None,
+    fabric_preset: str | None = None,
+    layer_stitch_modes: dict[str, str] | None = None,
 ) -> Any | None:
     targets = _collect_emb_paths(
         out_pes=out_pes,
@@ -179,20 +290,24 @@ def _write_embroidery_outputs(
         ) from exc
 
     score_paths = getattr(cut_result, "score_paths_mm", None) or ()
+    resolved = _resolve_cli_emb_kwargs(
+        density_mm=density_mm,
+        underlay=underlay,
+        pull_comp_mm=pull_comp_mm,
+        score_stitch_type=score_stitch_type,
+        stitch_mode=stitch_mode,
+        satin_max_width_mm=satin_max_width_mm,
+        satin_split_mm=satin_split_mm,
+        fabric_preset=fabric_preset,
+        layer_stitch_modes=layer_stitch_modes,
+    )
     emb_kwargs = _filter_kwargs(
         layers_to_embroidery,
         {
             "width_mm": cut_result.width_mm,
             "height_mm": cut_result.height_mm,
-            "density_mm": density_mm,
-            "row_spacing_mm": density_mm,
-            "underlay": underlay,
-            "pull_comp_mm": pull_comp_mm,
             "score_paths": score_paths,
-            "score_stitch_type": score_stitch_type,
-            "stitch_mode": stitch_mode.lower(),
-            "satin_max_width_mm": satin_max_width_mm,
-            "satin_split_mm": satin_split_mm,
+            **resolved,
         },
     )
     emb_result = layers_to_embroidery(cut_result.layers, **emb_kwargs)
@@ -219,8 +334,11 @@ def _write_outputs(
     out_vp3: Path | None = None,
     out_exp: Path | None = None,
     out_xxx: Path | None = None,
-    stitch_mode: str = "auto",
-    satin_max_width_mm: float = 6.5,
+    stitch_mode: str | None = None,
+    satin_max_width_mm: float | None = None,
+    satin_split_mm: float | None = None,
+    fabric_preset: str | None = None,
+    layer_stitch_modes: dict[str, str] | None = None,
     out_zip: Path | None = None,
     stem: str = "design",
     fit_curves: bool = True,
@@ -263,6 +381,9 @@ def _write_outputs(
         out_xxx=out_xxx,
         stitch_mode=stitch_mode,
         satin_max_width_mm=satin_max_width_mm,
+        satin_split_mm=satin_split_mm,
+        fabric_preset=fabric_preset,
+        layer_stitch_modes=layer_stitch_modes,
     )
     if emb_result is not None and hasattr(emb_result, "stats"):
         report["embroidery"] = _embroidery_stats_dict(emb_result.stats)
@@ -275,16 +396,30 @@ def _write_outputs(
             try:
                 from cutloom.embroidery import layers_to_embroidery
 
-                emb_result = layers_to_embroidery(
-                    cut_result.layers,
-                    width_mm=cut_result.width_mm,
-                    height_mm=cut_result.height_mm,
-                    score_paths=getattr(cut_result, "score_paths_mm", None) or (),
-                    stitch_mode=stitch_mode.lower(),
+                resolved = _resolve_cli_emb_kwargs(
+                    stitch_mode=stitch_mode,
                     satin_max_width_mm=satin_max_width_mm,
+                    satin_split_mm=satin_split_mm,
+                    fabric_preset=fabric_preset,
+                    layer_stitch_modes=layer_stitch_modes,
                 )
-            except Exception:
+                emb_kwargs = _filter_kwargs(
+                    layers_to_embroidery,
+                    {
+                        "width_mm": cut_result.width_mm,
+                        "height_mm": cut_result.height_mm,
+                        "score_paths": getattr(cut_result, "score_paths_mm", None) or (),
+                        **resolved,
+                    },
+                )
+                emb_result = layers_to_embroidery(cut_result.layers, **emb_kwargs)
+            except Exception as exc:
                 emb_result = None
+                msg = f"ZIP embroidery bundle skipped: {exc}"
+                click.echo(f"[WARN] {msg}", err=True)
+                warnings = report.setdefault("warnings", [])
+                if isinstance(warnings, list) and msg not in warnings:
+                    warnings.append(msg)
         zip_bytes = export_layer_pack_zip(
             cut_result,
             sanitize_report=sanitize_report,
@@ -489,9 +624,9 @@ def _check_module(module_name: str) -> bool:
     return importlib.util.find_spec(module_name) is not None
 
 
-@click.group(help="CutLoom (CutLoom): local SVG, DXF, and embroidery studio toolkit.")
+@click.group(help="CutLoom: local SVG, DXF, and embroidery studio toolkit.")
 def main() -> None:
-    """CutLoom / CutLoom CLI entry point."""
+    """CutLoom CLI entry point."""
 
 
 @main.command("prep-svg", help="Sanitize and prepare an existing SVG for cutting or embroidery (100% offline).")
@@ -512,8 +647,11 @@ def prep_svg_cmd(
     out_vp3: Path | None,
     out_exp: Path | None,
     out_xxx: Path | None,
-    stitch_mode: str,
-    satin_max_width_mm: float,
+    stitch_mode: str | None,
+    satin_max_width_mm: float | None,
+    satin_split_mm: float | None,
+    fabric_preset: str | None,
+    layer_stitch: tuple[str, ...],
     out_zip: Path | None,
     report_path: Path | None,
     width_mm: float,
@@ -541,6 +679,7 @@ def prep_svg_cmd(
     ):
         out_svg = svg_path.with_name(f"{svg_path.stem}_cut.svg")
 
+    layer_stitch_modes = _parse_layer_stitch_args(layer_stitch)
     raw_svg = svg_path.read_text(encoding="utf-8")
     cut_result, sanitize_report = _run_prep_pipeline(
         raw_svg,
@@ -561,25 +700,31 @@ def prep_svg_cmd(
         gradient_bands=gradient_bands,
         outline_text=not no_outline_text,
     )
-    _write_outputs(
-        cut_result,
-        sanitize_report,
-        out_svg=out_svg,
-        out_dxf=out_dxf,
-        out_pes=out_pes,
-        out_dst=out_dst,
-        out_jef=out_jef,
-        out_vp3=out_vp3,
-        out_exp=out_exp,
-        out_xxx=out_xxx,
-        stitch_mode=stitch_mode,
-        satin_max_width_mm=satin_max_width_mm,
-        out_zip=out_zip,
-        stem=svg_path.stem,
-        report_path=report_path,
-        fit_curves=fit_curves,
-        copies=copies,
-    )
+    try:
+        _write_outputs(
+            cut_result,
+            sanitize_report,
+            out_svg=out_svg,
+            out_dxf=out_dxf,
+            out_pes=out_pes,
+            out_dst=out_dst,
+            out_jef=out_jef,
+            out_vp3=out_vp3,
+            out_exp=out_exp,
+            out_xxx=out_xxx,
+            stitch_mode=stitch_mode,
+            satin_max_width_mm=satin_max_width_mm,
+            satin_split_mm=satin_split_mm,
+            fabric_preset=fabric_preset,
+            layer_stitch_modes=layer_stitch_modes,
+            out_zip=out_zip,
+            stem=svg_path.stem,
+            report_path=report_path,
+            fit_curves=fit_curves,
+            copies=copies,
+        )
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
     _print_summary(
         svg_path.name,
         cut_result,
@@ -623,8 +768,11 @@ def convert_cmd(
     out_vp3: Path | None,
     out_exp: Path | None,
     out_xxx: Path | None,
-    stitch_mode: str,
-    satin_max_width_mm: float,
+    stitch_mode: str | None,
+    satin_max_width_mm: float | None,
+    satin_split_mm: float | None,
+    fabric_preset: str | None,
+    layer_stitch: tuple[str, ...],
     out_zip: Path | None,
     report_path: Path | None,
     tracer: str,
@@ -654,6 +802,8 @@ def convert_cmd(
         for p in (out_svg, out_dxf, out_pes, out_dst, out_jef, out_vp3, out_exp, out_xxx, out_zip, report_path)
     ):
         out_svg = image_path.with_name(f"{image_path.stem}_cut.svg")
+
+    layer_stitch_modes = _parse_layer_stitch_args(layer_stitch)
 
     def _progress(_stage: str, _frac: float, message: str) -> None:
         click.echo(f"  -> {message}")
@@ -705,26 +855,32 @@ def convert_cmd(
             "loop_aborted": gen.loop_aborted,
         }
     }
-    _write_outputs(
-        cut_result,
-        sanitize_report,
-        out_svg=out_svg,
-        out_dxf=out_dxf,
-        out_pes=out_pes,
-        out_dst=out_dst,
-        out_jef=out_jef,
-        out_vp3=out_vp3,
-        out_exp=out_exp,
-        out_xxx=out_xxx,
-        stitch_mode=stitch_mode,
-        satin_max_width_mm=satin_max_width_mm,
-        out_zip=out_zip,
-        stem=image_path.stem,
-        report_path=report_path,
-        fit_curves=fit_curves,
-        copies=copies,
-        extra_report=extra_report,
-    )
+    try:
+        _write_outputs(
+            cut_result,
+            sanitize_report,
+            out_svg=out_svg,
+            out_dxf=out_dxf,
+            out_pes=out_pes,
+            out_dst=out_dst,
+            out_jef=out_jef,
+            out_vp3=out_vp3,
+            out_exp=out_exp,
+            out_xxx=out_xxx,
+            stitch_mode=stitch_mode,
+            satin_max_width_mm=satin_max_width_mm,
+            satin_split_mm=satin_split_mm,
+            fabric_preset=fabric_preset,
+            layer_stitch_modes=layer_stitch_modes,
+            out_zip=out_zip,
+            stem=image_path.stem,
+            report_path=report_path,
+            fit_curves=fit_curves,
+            copies=copies,
+            extra_report=extra_report,
+        )
+    except ValueError as exc:
+        raise click.ClickException(str(exc)) from exc
     _print_summary(
         image_path.name,
         cut_result,
@@ -749,7 +905,6 @@ def convert_cmd(
 @main.command("to-embroidery", help="Convert an SVG directly into .PES, .DST, .JEF, .VP3, .EXP, and/or .XXX stitch files.")
 @click.argument("svg_path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @_embroidery_output_options
-@click.option("--satin-split", "satin_split_mm", default=7.0, show_default=True, type=float, help="Split satin stitches wider than this threshold (mm).")
 @click.option("--width-mm", default=80.0, show_default=True, type=float, help="Target embroidery width in millimeters.")
 @click.option(
     "--palette",
@@ -758,15 +913,14 @@ def convert_cmd(
     type=click.Choice(["dmc", "madeira", "none"], case_sensitive=False),
     help="Thread swatch palette for color snapping.",
 )
-@click.option("--density", default=0.4, show_default=True, type=float, help="Fill/satin stitch row spacing in mm.")
-@click.option("--underlay/--no-underlay", default=True, show_default=True, help="Add stabilizing underlay under fills and satin columns.")
-@click.option("--pull-comp", default=0.0, show_default=True, type=float, help="Fabric pull compensation in mm.")
+@click.option("--density", default=None, type=float, help=f"Fill/satin stitch row spacing in mm (default: {_EMB_DEFAULTS['row_spacing_mm']}).")
+@click.option("--underlay/--no-underlay", default=None, help=f"Add stabilizing underlay under fills and satin columns (default: {_EMB_DEFAULTS['underlay']}).")
+@click.option("--pull-comp", default=None, type=float, help=f"Fabric pull compensation in mm (default: {_EMB_DEFAULTS['pull_comp_mm']}).")
 @click.option(
     "--score-stitch-type",
-    default="run",
-    show_default=True,
+    default=None,
     type=click.Choice(["run", "bean"], case_sensitive=False),
-    help="Stitch style for open score/line-art paths.",
+    help=f"Stitch style for open score/line-art paths (default: {_EMB_DEFAULTS['score_stitch_type']}).",
 )
 @click.option("--mirror-x", is_flag=True, help="Mirror design horizontally.")
 @click.option("--rotate", "rotate_deg", default="0", show_default=True, type=click.Choice(["0", "90", "180", "270"]))
@@ -780,15 +934,17 @@ def to_embroidery_cmd(
     out_vp3: Path | None,
     out_exp: Path | None,
     out_xxx: Path | None,
-    stitch_mode: str,
-    satin_max_width_mm: float,
-    satin_split_mm: float,
+    stitch_mode: str | None,
+    satin_max_width_mm: float | None,
+    satin_split_mm: float | None,
+    fabric_preset: str | None,
+    layer_stitch: tuple[str, ...],
     width_mm: float,
     palette: str,
-    density: float,
-    underlay: bool,
-    pull_comp: float,
-    score_stitch_type: str,
+    density: float | None,
+    underlay: bool | None,
+    pull_comp: float | None,
+    score_stitch_type: str | None,
     mirror_x: bool,
     rotate_deg: str,
     num_colors: int | None,
@@ -804,6 +960,7 @@ def to_embroidery_cmd(
     ):
         out_pes = svg_path.with_suffix(".pes")
 
+    layer_stitch_modes = _parse_layer_stitch_args(layer_stitch)
     try:
         raw_svg = svg_path.read_text(encoding="utf-8")
         if "<svg" not in raw_svg.lower():
@@ -840,10 +997,12 @@ def to_embroidery_cmd(
             density_mm=density,
             underlay=underlay,
             pull_comp_mm=pull_comp,
-            score_stitch_type=score_stitch_type.lower(),
+            score_stitch_type=score_stitch_type,
             stitch_mode=stitch_mode,
             satin_max_width_mm=satin_max_width_mm,
             satin_split_mm=satin_split_mm,
+            fabric_preset=fabric_preset,
+            layer_stitch_modes=layer_stitch_modes,
         )
     except click.ClickException:
         raise
@@ -888,21 +1047,7 @@ def to_embroidery_cmd(
 @click.option("--vp3", is_flag=True, help="Also export Husqvarna Viking / Pfaff .VP3 embroidery files.")
 @click.option("--exp", is_flag=True, help="Also export Melco / Bernina .EXP embroidery files.")
 @click.option("--xxx", is_flag=True, help="Also export Singer .XXX embroidery files.")
-@click.option(
-    "--stitch-mode",
-    default="auto",
-    show_default=True,
-    type=click.Choice(["auto", "tatami", "satin"], case_sensitive=False),
-    help="Polygon stitch routing mode for embroidery exports.",
-)
-@click.option(
-    "--satin-max-width",
-    "satin_max_width_mm",
-    default=6.5,
-    show_default=True,
-    type=float,
-    help="Maximum stroke width (mm) routed to satin columns in auto mode.",
-)
+@_embroidery_tuning_options
 @click.option("--zip", "write_zip", is_flag=True, help="Also export per-color layer pack .ZIP files.")
 @click.option("--report", "write_report", is_flag=True, help="Also export preflight JSON reports.")
 @_cut_options
@@ -919,8 +1064,11 @@ def batch_cmd(
     vp3: bool,
     exp: bool,
     xxx: bool,
-    stitch_mode: str,
-    satin_max_width_mm: float,
+    stitch_mode: str | None,
+    satin_max_width_mm: float | None,
+    satin_split_mm: float | None,
+    fabric_preset: str | None,
+    layer_stitch: tuple[str, ...],
     write_zip: bool,
     write_report: bool,
     width_mm: float,
@@ -942,6 +1090,7 @@ def batch_cmd(
     gradient_bands: int,
     no_outline_text: bool,
 ) -> None:
+    layer_stitch_modes = _parse_layer_stitch_args(layer_stitch)
     files = sorted(
         p for p in input_dir.iterdir()
         if p.is_file() and p.suffix.lower() in SUPPORTED_BATCH_EXTENSIONS
@@ -1035,6 +1184,9 @@ def batch_cmd(
                 out_xxx=out_xxx,
                 stitch_mode=stitch_mode,
                 satin_max_width_mm=satin_max_width_mm,
+                satin_split_mm=satin_split_mm,
+                fabric_preset=fabric_preset,
+                layer_stitch_modes=layer_stitch_modes,
                 out_zip=out_zip,
                 stem=src.stem,
                 report_path=out_report,

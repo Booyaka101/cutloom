@@ -1,4 +1,4 @@
-"""Local Unlimited-SVG inference wrapper and CPU tracers for CutLoom/CutLoom."""
+"""Local Unlimited-SVG inference wrapper and CPU tracers for CutLoom."""
 
 from cutloom.inference.classic_trace import (
     choose_tracer,

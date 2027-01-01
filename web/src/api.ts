@@ -74,10 +74,14 @@ export async function generateEmbroidery(
   opts?: Partial<EmbroideryOptions>,
   signal?: AbortSignal
 ): Promise<EmbroideryPreview> {
+  const payload: Record<string, unknown> = { job_id: jobId, ...(opts ?? {}) };
+  if (payload.fabric_preset === "") {
+    payload.fabric_preset = null;
+  }
   const res = await fetch("/api/embroidery", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ job_id: jobId, ...(opts ?? {}) }),
+    body: JSON.stringify(payload),
     signal,
   });
   if (!res.ok) {

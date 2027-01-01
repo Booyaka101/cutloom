@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 import math
 from pathlib import Path
@@ -39,6 +39,111 @@ _EMBROIDERY_WRITERS: dict[str, Callable[[pyembroidery.EmbPattern, str], None]] =
     "xxx": pyembroidery.write_xxx,
 }
 _VALID_STITCH_MODES = frozenset({"auto", "tatami", "satin"})
+_VALID_LAYER_STITCH_MODES = _VALID_STITCH_MODES | frozenset({"run", "bean"})
+
+EMBROIDERY_DEFAULTS: dict[str, Any] = {
+    "row_spacing_mm": 0.4,
+    "stitch_length_mm": 3.5,
+    "fill_angle_deg": 45.0,
+    "trim_jump_mm": 2.0,
+    "include_perimeter": True,
+    "underlay": True,
+    "pull_comp_mm": 0.0,
+    "lock_stitches": True,
+    "score_stitch_type": "run",
+    "stitch_mode": "auto",
+    "satin_max_width_mm": 6.5,
+    "satin_split_mm": 7.0,
+}
+
+FABRIC_PRESET_LABELS: dict[str, str] = {
+    "light_cotton": "Light Cotton",
+    "patch_twill": "Patch Twill",
+    "stretchy_knit": "Stretchy Knit",
+    "cap": "Cap",
+}
+
+FABRIC_PRESETS: dict[str, dict[str, Any]] = {
+    "light_cotton": {
+        "row_spacing_mm": 0.42,
+        "pull_comp_mm": 0.15,
+        "underlay": True,
+        "satin_max_width_mm": 6.5,
+        "satin_split_mm": 7.0,
+    },
+    "patch_twill": {
+        "row_spacing_mm": 0.38,
+        "pull_comp_mm": 0.22,
+        "underlay": True,
+        "satin_max_width_mm": 7.0,
+        "satin_split_mm": 7.5,
+    },
+    "stretchy_knit": {
+        "row_spacing_mm": 0.42,
+        "pull_comp_mm": 0.35,
+        "underlay": True,
+        "satin_max_width_mm": 6.0,
+        "satin_split_mm": 6.5,
+    },
+    "cap": {
+        "row_spacing_mm": 0.40,
+        "pull_comp_mm": 0.25,
+        "underlay": True,
+        "satin_max_width_mm": 6.5,
+        "satin_split_mm": 7.0,
+    },
+}
+
+
+def list_fabric_presets() -> dict[str, dict[str, Any]]:
+    """Return fabric stabilization presets with display labels for API/UI clients."""
+    return {
+        key: {"label": FABRIC_PRESET_LABELS[key], **params}
+        for key, params in FABRIC_PRESETS.items()
+    }
+
+
+def resolve_embroidery_preset(
+    preset_name: str | None,
+    overrides: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Resolve EMBROIDERY_DEFAULTS merged with a named fabric preset and explicit overrides."""
+    resolved = dict(EMBROIDERY_DEFAULTS)
+    if preset_name is not None:
+        key = str(preset_name).strip().lower()
+        if key and key != "none":
+            if key not in FABRIC_PRESETS:
+                expected = ", ".join(FABRIC_PRESETS)
+                raise ValueError(
+                    f"Unknown fabric_preset '{preset_name}'. Expected one of: {expected}."
+                )
+            resolved.update(FABRIC_PRESETS[key])
+    if overrides:
+        for k, v in overrides.items():
+            if v is not None:
+                resolved[k] = v
+    return resolved
+
+
+def normalize_layer_stitch_modes(
+    layer_stitch_modes: Mapping[str, str] | None,
+) -> dict[str, str]:
+    """Validate and normalize per-layer stitch mode overrides."""
+    if not layer_stitch_modes:
+        return {}
+    normalized: dict[str, str] = {}
+    for raw_id, raw_mode in layer_stitch_modes.items():
+        lid = str(raw_id).strip()
+        if not lid:
+            raise ValueError("layer_stitch_modes keys must be non-empty layer IDs.")
+        mode = str(raw_mode).strip().lower()
+        if mode not in _VALID_LAYER_STITCH_MODES:
+            raise ValueError(
+                f"Invalid stitch mode '{raw_mode}' for layer '{lid}'. "
+                "Expected one of: auto, tatami, satin, run, bean."
+            )
+        normalized[lid] = mode
+    return normalized
 
 
 @dataclass(frozen=True)
@@ -51,6 +156,7 @@ class StitchBlockPreview:
     thread_name: str
     stitch_count: int
     points: tuple[tuple[float, float, str, str], ...]
+    stitch_mode: str = "tatami"
 
 
 @dataclass(frozen=True)
@@ -1232,20 +1338,21 @@ def layers_to_embroidery(
     width_mm: float,
     height_mm: float,
     *,
-    row_spacing_mm: float = 0.40,
-    stitch_length_mm: float = 3.5,
-    fill_angle_deg: float = 45.0,
-    trim_jump_mm: float = 2.0,
-    include_perimeter: bool = True,
+    row_spacing_mm: float = EMBROIDERY_DEFAULTS["row_spacing_mm"],
+    stitch_length_mm: float = EMBROIDERY_DEFAULTS["stitch_length_mm"],
+    fill_angle_deg: float = EMBROIDERY_DEFAULTS["fill_angle_deg"],
+    trim_jump_mm: float = EMBROIDERY_DEFAULTS["trim_jump_mm"],
+    include_perimeter: bool = EMBROIDERY_DEFAULTS["include_perimeter"],
     thread_palette: str | None = None,
-    underlay: bool = True,
-    pull_comp_mm: float = 0.0,
-    lock_stitches: bool = True,
+    underlay: bool = EMBROIDERY_DEFAULTS["underlay"],
+    pull_comp_mm: float = EMBROIDERY_DEFAULTS["pull_comp_mm"],
+    lock_stitches: bool = EMBROIDERY_DEFAULTS["lock_stitches"],
     score_paths: Sequence[Sequence[tuple[float, float]]] = (),
-    score_stitch_type: str = "run",
-    stitch_mode: str = "auto",
-    satin_max_width_mm: float = 6.5,
-    satin_split_mm: float = 7.0,
+    score_stitch_type: str = EMBROIDERY_DEFAULTS["score_stitch_type"],
+    stitch_mode: str = EMBROIDERY_DEFAULTS["stitch_mode"],
+    satin_max_width_mm: float = EMBROIDERY_DEFAULTS["satin_max_width_mm"],
+    satin_split_mm: float = EMBROIDERY_DEFAULTS["satin_split_mm"],
+    layer_stitch_modes: Mapping[str, str] | None = None,
 ) -> EmbroideryResult:
     """Convert CutLayer polygons and/or open score paths into a machine-ready EmbPattern."""
     if not layers and not score_paths:
@@ -1265,6 +1372,7 @@ def layers_to_embroidery(
         raise ValueError("satin_max_width_mm must be between 1.0 and 20.0 mm.")
     if satin_split_mm < 2.0 or satin_split_mm > HARD_MAX_STEP_MM:
         raise ValueError(f"satin_split_mm must be between 2.0 and {HARD_MAX_STEP_MM} mm.")
+    layer_modes = normalize_layer_stitch_modes(layer_stitch_modes)
 
     pal_key = thread_palette.strip().lower() if thread_palette and thread_palette.strip().lower() != "none" else None
     pattern = pyembroidery.EmbPattern()
@@ -1285,11 +1393,13 @@ def layers_to_embroidery(
 
     for idx, layer in enumerate(layers):
         layer_angle = angle_cycle[idx % len(angle_cycle)]
+        layer_mode = layer_modes.get(layer.id, stitch_mode_l)
+        is_outline = layer_mode in ("run", "bean")
         ordered_raw_polys = _order_polygons_nearest(layer.polygons, last_mm_pos)
         layer_cmds: list[tuple[float, float, str, str]] = []
         cur_pos = last_mm_pos
         for p_idx, raw_poly in enumerate(ordered_raw_polys):
-            if p_idx > 0 and layer_cmds and cur_pos is not None:
+            if not is_outline and p_idx > 0 and layer_cmds and cur_pos is not None:
                 dist_next = math.hypot(raw_poly.centroid.x - cur_pos[0], raw_poly.centroid.y - cur_pos[1])
                 if dist_next > trim_jump_mm:
                     if lock_stitches:
@@ -1297,12 +1407,28 @@ def layers_to_embroidery(
                     layer_cmds.append((cur_pos[0], cur_pos[1], "TRIM", "lock"))
 
             poly_cmds: list[tuple[float, float, str, str]] = []
-            if stitch_mode_l != "tatami":
+            if is_outline:
+                ring_step = min(2.5, stitch_length_mm, HARD_MAX_STEP_MM)
+                use_bean = layer_mode == "bean"
+                for ring in [raw_poly.exterior, *raw_poly.interiors]:
+                    coords = list(ring.coords)
+                    if len(coords) >= 3:
+                        cur_pos = _emit_ring_running(
+                            coords,
+                            step_mm=ring_step,
+                            trim_jump_mm=trim_jump_mm,
+                            role="outline",
+                            cmds=poly_cmds,
+                            cur_pos=cur_pos,
+                            lock_stitches=lock_stitches,
+                            bean=use_bean,
+                        )
+            elif layer_mode != "tatami":
                 analysis = _analyze_polygon_skeleton(raw_poly)
                 use_satin = False
                 max_rung = satin_max_width_mm * 1.35 + pull_comp_mm * 2.0
                 if analysis is not None:
-                    if stitch_mode_l == "auto":
+                    if layer_mode == "auto":
                         use_satin = _SATIN_MIN_AUTO_WIDTH_MM <= analysis.p90_width_mm <= satin_max_width_mm
                     else:
                         use_satin = 0.4 <= analysis.p90_width_mm <= 2.0 * satin_split_mm
@@ -1322,7 +1448,7 @@ def layers_to_embroidery(
                         analysis=analysis,
                     )
 
-            if not poly_cmds:
+            if not is_outline and not poly_cmds:
                 if pull_comp_mm > 0.0:
                     bp = raw_poly.buffer(pull_comp_mm, join_style="round", quad_segs=16)
                     tatami_poly = bp if isinstance(bp, Polygon) and bp.area > 0.05 else None
@@ -1381,11 +1507,22 @@ def layers_to_embroidery(
         if b_stitches == 0:
             continue
 
+        b_satin = sum(1 for _, _, k, role in preview_pts if k == "STITCH" and role == "satin")
+        b_fill = sum(1 for _, _, k, role in preview_pts if k == "STITCH" and role == "fill")
+        if is_outline:
+            eff_mode = layer_mode
+        elif b_satin > 0 and b_fill > 0:
+            eff_mode = "mixed"
+        elif b_satin > 0:
+            eff_mode = "satin"
+        else:
+            eff_mode = "tatami"
+
         total_trims += b_trims
         total_jumps += b_jumps
         total_stitches += b_stitches
         total_underlay += sum(1 for _, _, k, role in preview_pts if k == "STITCH" and role == "underlay")
-        total_satin += sum(1 for _, _, k, role in preview_pts if k == "STITCH" and role == "satin")
+        total_satin += b_satin
         total_travel_mm += b_travel
         max_step = max(max_step, b_max)
         last_mm_pos = cur_pos
@@ -1398,6 +1535,7 @@ def layers_to_embroidery(
                 thread_name=thread_name,
                 stitch_count=b_stitches,
                 points=tuple(preview_pts),
+                stitch_mode=eff_mode,
             )
         )
 
@@ -1466,6 +1604,7 @@ def layers_to_embroidery(
                         thread_name=score_name,
                         stitch_count=b_stitches,
                         points=tuple(preview_pts),
+                        stitch_mode="bean" if use_bean else "run",
                     )
                 )
 
@@ -1498,19 +1637,20 @@ def svg_to_embroidery(
     width_mm: float = 100.0,
     num_colors: int | None = 6,
     palette: str | None = "dmc",
-    row_spacing_mm: float = 0.40,
-    stitch_length_mm: float = 3.5,
-    fill_angle_deg: float = 45.0,
-    trim_jump_mm: float = 2.0,
-    include_perimeter: bool = True,
-    underlay: bool = True,
-    pull_comp_mm: float = 0.0,
-    lock_stitches: bool = True,
+    row_spacing_mm: float = EMBROIDERY_DEFAULTS["row_spacing_mm"],
+    stitch_length_mm: float = EMBROIDERY_DEFAULTS["stitch_length_mm"],
+    fill_angle_deg: float = EMBROIDERY_DEFAULTS["fill_angle_deg"],
+    trim_jump_mm: float = EMBROIDERY_DEFAULTS["trim_jump_mm"],
+    include_perimeter: bool = EMBROIDERY_DEFAULTS["include_perimeter"],
+    underlay: bool = EMBROIDERY_DEFAULTS["underlay"],
+    pull_comp_mm: float = EMBROIDERY_DEFAULTS["pull_comp_mm"],
+    lock_stitches: bool = EMBROIDERY_DEFAULTS["lock_stitches"],
     score_strokes: bool = False,
-    score_stitch_type: str = "run",
-    stitch_mode: str = "auto",
-    satin_max_width_mm: float = 6.5,
-    satin_split_mm: float = 7.0,
+    score_stitch_type: str = EMBROIDERY_DEFAULTS["score_stitch_type"],
+    stitch_mode: str = EMBROIDERY_DEFAULTS["stitch_mode"],
+    satin_max_width_mm: float = EMBROIDERY_DEFAULTS["satin_max_width_mm"],
+    satin_split_mm: float = EMBROIDERY_DEFAULTS["satin_split_mm"],
+    layer_stitch_modes: Mapping[str, str] | None = None,
 ) -> tuple[CutPrepResult, EmbroideryResult]:
     """Run CutPrep and digitize into machine embroidery stitches."""
     cut_res = prepare_cut(
@@ -1539,6 +1679,7 @@ def svg_to_embroidery(
         stitch_mode=stitch_mode,
         satin_max_width_mm=satin_max_width_mm,
         satin_split_mm=satin_split_mm,
+        layer_stitch_modes=layer_stitch_modes,
     )
     return cut_res, emb_res
 
@@ -1603,6 +1744,7 @@ def embroidery_preview_dict(result: EmbroideryResult) -> dict[str, Any]:
                 "thread_code": blk.thread_code,
                 "thread_name": blk.thread_name,
                 "stitch_count": blk.stitch_count,
+                "stitch_mode": blk.stitch_mode,
                 "points": [[round(x, 2), round(y, 2), k, role] for x, y, k, role in blk.points],
             }
             for blk in result.blocks

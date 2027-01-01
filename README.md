@@ -213,4 +213,4 @@ cutloom batch ./inputs ./outputs --width-mm 100 --mode punch-through --zip pack.
 
 Copyright (C) 2026 Christo Bosch (Booyaka101).
 
-CutLoom is dual-licensed under the **GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)**. See [LICENSE](LICENSE) for details.
+CutLoom is dual-licensed under the **GNU Affero General Public License v3.0 or later (AGPL-3.0-or-later)** and a **Commercial License** (contact Christo Bosch at `cbosch101@gmail.com`). See [LICENSE](LICENSE) for details.
