@@ -2,6 +2,19 @@
 
 All notable changes to CutLoom are documented in this file.
 
+## 0.5.0 - Per-Layer Stitch Overrides, Fabric Presets & Parity Fixes (Beta)
+
+### Added
+- **Fabric stabilization presets**: exported `FABRIC_PRESETS` (`light_cotton`, `patch_twill`, `stretchy_knit`, `cap`), `FABRIC_PRESET_LABELS`, `list_fabric_presets()`, and `resolve_embroidery_preset()` in `src/cutloom/embroidery.py` with coordinated `row_spacing_mm`, `pull_comp_mm`, `underlay`, `satin_max_width_mm`, and `satin_split_mm` values where explicit caller flags override preset defaults. Exposed `fabric_presets` on `GET /api/palettes`, `--fabric-preset` across CLI embroidery commands, and a `Fabric preset` selector in the web `Stitch` tab.
+- **Per-layer stitch mode overrides**: added `layer_stitch_modes` (`auto`, `tatami`, `satin`, `run`, `bean`) and `normalize_layer_stitch_modes()` to `layers_to_embroidery()` and `svg_to_embroidery()`, matching `layer.id` and digitizing both exterior and interior rings via `_emit_ring_running()` when `run` or `bean` is selected. Exposed repeatable `--layer-stitch LAYER_ID=MODE` on CLI commands, `layer_stitch_modes` on `POST /api/embroidery`, per-layer dropdowns under `Layer Overrides` in the `Stitch` inspector, and `stitch_mode` badges on `StitchBlockPreview`, `embroidery_preview_dict()`, and Sew-out Stats.
+
+### Fixed
+- **Unified embroidery defaults**: exported canonical `EMBROIDERY_DEFAULTS` (`row_spacing_mm=0.4`, `stitch_length_mm=3.5`, `fill_angle_deg=45.0`, `trim_jump_mm=2.0`, `include_perimeter=True`, `underlay=True`, `pull_comp_mm=0.0`, `lock_stitches=True`, `score_stitch_type='run'`, `stitch_mode='auto'`, `satin_max_width_mm=6.5`, `satin_split_mm=7.0`) and reused it across `embroidery.py`, `cli.py`, `server.py`, and `web/src/presets.ts` so CLI, API, and UI produce matching stitch counts for identical inputs.
+- **CLI `--satin-split` parity**: moved `--satin-split` into shared `_embroidery_tuning_options` so `prep-svg`, `convert`, `batch`, and `to-embroidery` all accept `--stitch-mode`, `--satin-max-width`, `--satin-split`, `--fabric-preset`, and `--layer-stitch`.
+- **Transparent ZIP embroidery errors**: replaced the silent `except Exception: emb_result = None` swallow during `prep-svg`/`convert`/`batch` ZIP bundling with stderr `[WARN]` logging and a preflight report warning while still writing the ZIP. Parameter `ValueError`s fail fast with a non-zero exit code.
+- **Symmetric `/api/embroidery` validation**: rejected unknown JSON keys on both `job_id` and `svg_text` requests (allowing cut-prep keys plus `svg_text`/`filename` only when `svg_text` is provided).
+- **Docs and help text**: fixed duplicated `CutLoom` strings in `cli.py` and `inference/__init__.py`, and restored the dual-license commercial contact line (`cbosch101@gmail.com`) in `README.md`.
+
 ## 0.4.0 - Auto-Satin Digitizer & Multi-Brand Embroidery (Beta)
 
 ### Added

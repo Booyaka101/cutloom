@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/Booyaka101/cutloom/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Booyaka101/cutloom/ci.yml?branch=main&style=flat-square&labelColor=181816&color=1f6f4a"></a>
-  <img alt="Status" src="https://img.shields.io/badge/beta-v0.4.0-c24d2c?style=flat-square&labelColor=181816">
+  <img alt="Status" src="https://img.shields.io/badge/beta-v0.5.0-c24d2c?style=flat-square&labelColor=181816">
   <a href="https://cutloom.fly.dev"><img alt="Live Demo" src="https://img.shields.io/badge/demo-cutloom.fly.dev-5c5a54?style=flat-square&labelColor=181816"></a>
   <a href="./LICENSE"><img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-5c5a54?style=flat-square&labelColor=181816"></a>
 </p>
@@ -80,7 +80,7 @@ No command line required:
 | --- | --- | --- |
 | **Vinyl Cutters** | Cricut, Silhouette (`SVG`, layer-pack `ZIP`) | Real geometric `<clipPath>` intersection, system-font `<text>` outlining with kerning, Illustrator `<style>` CSS inlining, `<use>` expansion, duplicate ID repair, stroke expansion to filled outlines, punch-through or layered boolean prep, HTV horizontal `mirror_x` and 90° rotation, die-cut sticker `offset_mm` contours, outer backing layer generation, layer merge/delete/recolor/reorder, step-and-repeat sheet tiling, per-sliver keep/drop, Oracal 651 / Siser HTV CIEDE2000 snapping, Cricut mat-limit warnings and mat overlays, clean mm-unit SVGs |
 | **Laser Cutters** | LightBurn (`DXF` R2010 `AC1024`) | Millimeter units, distinct ACI and RGB `true_color` layers, corner-aware cubic Bezier and exact `CIRCLE` curve fitting, `kerf_mm` exterior/hole compensation, single-pass open `SCORE` fold lines, laser bed overlays, skeletonized raster centerline tracing (`--tracer centerline`) |
-| **Embroidery Machines** | Brother `.PES`, Tajima `.DST`, Janome `.JEF`, Viking/Pfaff `.VP3`, Melco/Bernina `.EXP`, Singer `.XXX` | Auto-satin column digitizer (distance-transform width routing, T/X junction splitting, closed loops, center-walk/contour underlay, inner-corner short-stitch relief, staggered split-satin), scanline tatami fill with edge-run/perpendicular underlay, pull compensation, micro lock stitches, nearest-neighbor routing, running/bean stitches for open score paths, jump subdivision (`<= 11.5 mm`), DMC/Madeira thread palettes or exact layer-color matching, Brother hoop overlays, interactive `Stitch Sim` playback scrubber, stitch/satin/underlay/trim/travel/runtime stats, direct `to-embroidery` export |
+| **Embroidery Machines** | Brother `.PES`, Tajima `.DST`, Janome `.JEF`, Viking/Pfaff `.VP3`, Melco/Bernina `.EXP`, Singer `.XXX` | Auto-satin column digitizer (distance-transform width routing, T/X junction splitting, closed loops, center-walk/contour underlay, inner-corner short-stitch relief, staggered split-satin), per-layer stitch mode overrides (`auto`/`tatami`/`satin`/`run`/`bean`), fabric stabilization presets (`light_cotton`, `patch_twill`, `stretchy_knit`, `cap`), scanline tatami fill with edge-run/perpendicular underlay, pull compensation, micro lock stitches, nearest-neighbor routing, running/bean stitches for open score paths, jump subdivision (`<= 11.5 mm`), DMC/Madeira thread palettes or exact layer-color matching, Brother hoop overlays, interactive `Stitch Sim` playback scrubber, stitch/satin/underlay/trim/travel/runtime stats, direct `to-embroidery` export |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/divider-dark.svg">
@@ -125,7 +125,7 @@ No command line required:
 </picture>
 
 > [!WARNING]
-> **Beta 0.4.0 validation status.** Exports are automatically checked with strict round-trip open-source readers (`xml.etree.ElementTree`, `resvg-py`, `ezdxf`, and `pyembroidery`), but have **not yet** been tested inside proprietary Cricut Design Space, Silhouette Studio, LightBurn desktop apps, or on physical embroidery machines. If an import behaves unexpectedly, please file a report with the broken-SVG issue template (`broken_svg.yml`) including the input file and machine/app version.
+> **Beta 0.5.0 validation status.** Exports are automatically checked with strict round-trip open-source readers (`xml.etree.ElementTree`, `resvg-py`, `ezdxf`, and `pyembroidery`), but have **not yet** been tested inside proprietary Cricut Design Space, Silhouette Studio, LightBurn desktop apps, or on physical embroidery machines. If an import behaves unexpectedly, please file a report with the broken-SVG issue template (`broken_svg.yml`) including the input file and machine/app version.
 
 ## Reference and Deep Dives
 
@@ -163,10 +163,11 @@ cutloom prep-svg input.svg --out-svg cut.svg --out-dxf cut.dxf --report report.j
 cutloom convert sticker.png --tracer classic --out-svg cut.svg --out-dxf cut.dxf \
   --zip pack.zip --width-mm 100
 
-# Convert an SVG directly to multi-brand stitch files with auto-satin columns
+# Convert an SVG directly to multi-brand stitch files with fabric presets and per-layer overrides
 cutloom to-embroidery logo.svg --pes logo.pes --dst logo.dst --jef logo.jef \
   --vp3 logo.vp3 --exp logo.exp --xxx logo.xxx \
-  --width-mm 90 --palette dmc --stitch-mode auto --satin-max-width 6.5
+  --width-mm 90 --palette dmc --fabric-preset stretchy_knit \
+  --layer-stitch layer-01=tatami --layer-stitch layer-02=satin
 
 # Batch process a directory
 cutloom batch ./inputs ./outputs --width-mm 100 --mode punch-through --zip pack.zip

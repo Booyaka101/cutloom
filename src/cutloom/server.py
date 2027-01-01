@@ -1558,7 +1558,7 @@ def create_app(
     dist_dir = (web_dist_dir or _DEFAULT_WEB_DIST).resolve()
     demos_path = (demo_dir or _DEFAULT_DEMO_DIR).resolve()
     store = _JobStore()
-    application = FastAPI(title="CutLoom API", version="0.4.0")
+    application = FastAPI(title="CutLoom API", version="0.5.0")
     application.state.job_store = store
 
     @application.get("/api/health")

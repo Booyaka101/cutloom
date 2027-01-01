@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cutloom"
-version = "0.4.0"
+version = "0.5.0"
 description = "Local raster-to-vector, CAM cut-prep, and auto-satin embroidery studio for Cricut, Silhouette, LightBurn, and Brother/Tajima/Janome/Viking/Melco/Singer machines."
 readme = "README.md"
 license = { text = "AGPL-3.0-or-later" }

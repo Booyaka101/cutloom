@@ -2,7 +2,7 @@
   "title": "CutLoom",
   "repo_slug": "cutloom",
   "category": "CAM / EMBROIDERY",
-  "meta_right": "v0.4.0 BETA · CPU + GPU · AGPL-3.0",
+  "meta_right": "v0.5.0 BETA · CPU + GPU · AGPL-3.0",
   "tagline": "Local raster-to-vector, 2D CAM cut-prep, and embroidery studio for vinyl, laser, and stitch machines.",
   "schematic": "cad",
   "status": "beta",
