@@ -2285,7 +2285,7 @@ html[data-theme="dark"] .export-caret:not(:disabled) {
 
 .sliver-act-btn:hover:not(:disabled) {
   background: var(--crimson);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .issue-more-row {
@@ -2384,6 +2384,18 @@ html[data-theme="dark"] .export-caret:not(:disabled) {
   padding-right: 10px;
   margin-right: 10px;
   border-right: 1px solid var(--border);
+}
+
+/* Accessibility: hide closed slide-over drawer from focus and pointer hits */
+.slide-drawer:not(.open) {
+  visibility: hidden;
+  pointer-events: none;
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.18s;
+}
+
+.slide-drawer.open {
+  visibility: visible;
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0s;
 }
 
 /* Responsive Adjustments */

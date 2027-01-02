@@ -30,6 +30,7 @@ from fastapi.staticfiles import StaticFiles
 from lxml import etree
 from PIL import Image, UnidentifiedImageError
 
+from cutloom import __version__
 from cutloom.cam import exporters as exporters_mod
 from cutloom.cam.cutprep import CutLayer, CutPrepResult, SliverWarning, prepare_cut
 from cutloom.cam.exporters import export_cricut_svg, export_lightburn_dxf, preflight_report
@@ -1591,7 +1592,7 @@ def create_app(
     dist_dir = (web_dist_dir or _DEFAULT_WEB_DIST).resolve()
     demos_path = (demo_dir or _DEFAULT_DEMO_DIR).resolve()
     store = _JobStore()
-    application = FastAPI(title="CutLoom API", version="0.5.0")
+    application = FastAPI(title="CutLoom API", version=__version__)
     application.state.job_store = store
 
     @application.get("/api/health")

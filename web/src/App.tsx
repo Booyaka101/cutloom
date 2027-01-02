@@ -1660,8 +1660,8 @@ export default function App() {
                 <span className="cl-ledger-k">OVERLAP</span>
                 <span className={`cl-ledger-v ${result.overlap_area_mm2 > 0 ? "metric-ochre" : "metric-ok"}`}>
                   {unit === "in"
-                    ? `${(result.overlap_area_mm2 / 645.16).toFixed(4)} in2`
-                    : `${result.overlap_area_mm2.toFixed(3)} mm2`}
+                    ? `${(result.overlap_area_mm2 / 645.16).toFixed(4)} in²`
+                    : `${result.overlap_area_mm2.toFixed(3)} mm²`}
                 </span>
               </span>
               <span className="cl-ledger-seg">
@@ -1718,7 +1718,7 @@ export default function App() {
       <aside
         className={`slide-drawer ${envOpen ? "open" : ""}`}
         role="dialog"
-        aria-modal="true"
+        aria-modal={envOpen || undefined}
         aria-label="Environment diagnostics"
         aria-hidden={!envOpen}
       >
@@ -1729,6 +1729,7 @@ export default function App() {
               type="button"
               className="icon-btn"
               aria-label="Close environment drawer"
+              tabIndex={envOpen ? 0 : -1}
               onClick={() => setEnvOpen(false)}
             >
               <CloseIcon size={12} />
