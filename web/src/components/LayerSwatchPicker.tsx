@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { PaletteCatalogEntry } from "../types";
+import { ChevronDownIcon } from "./Icons";
 
 interface LayerSwatchPickerProps {
   anchorRect: DOMRect;
@@ -64,17 +65,20 @@ export function LayerSwatchPicker({
       </div>
 
       {paletteIds.length > 0 && (
-        <select
-          className="setup-select"
-          value={selectedPal}
-          onChange={(e) => setSelectedPal(e.target.value)}
-        >
-          {paletteIds.map((pid) => (
-            <option key={pid} value={pid}>
-              {palettes[pid].label ?? palettes[pid].name ?? pid}
-            </option>
-          ))}
-        </select>
+        <div className="select-wrap">
+          <select
+            className="custom-select cl-select"
+            value={selectedPal}
+            onChange={(e) => setSelectedPal(e.target.value)}
+          >
+            {paletteIds.map((pid) => (
+              <option key={pid} value={pid}>
+                {palettes[pid].label ?? palettes[pid].name ?? pid}
+              </option>
+            ))}
+          </select>
+          <ChevronDownIcon />
+        </div>
       )}
 
       <div className="swatch-grid">
@@ -109,7 +113,7 @@ export function LayerSwatchPicker({
         <input
           type="color"
           className="swatch-native-color"
-          value={HEX_RE.test(customHex) ? customHex : "#1d4ed8"}
+          value={HEX_RE.test(customHex) ? customHex : "#d94e2a"}
           onChange={(e) => setCustomHex(e.target.value)}
         />
         <input

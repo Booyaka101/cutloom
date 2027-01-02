@@ -121,10 +121,10 @@ export function StitchCanvas({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    // Subtle fabric weave background.
-    ctx.fillStyle = darkMat ? "#2a2d32" : "#f6f6f2";
+    // Subtle neutral fabric weave background (Obsidian dark / pure white light).
+    ctx.fillStyle = darkMat ? "#161618" : "#fafafa";
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = darkMat ? "rgba(255,255,255,0.04)" : "rgba(28,28,26,0.04)";
+    ctx.strokeStyle = darkMat ? "rgba(255,255,255,0.045)" : "rgba(15,15,20,0.04)";
     ctx.lineWidth = 1;
     const weaveStep = 6;
     ctx.beginPath();
@@ -192,7 +192,7 @@ export function StitchCanvas({
         ctx.setLineDash([]);
       }
 
-      const hex = (block.color_hex || "#1c1c1a").replace("#", "").trim();
+      const hex = (block.color_hex || "#111113").replace("#", "").trim();
       const isWhiteThread =
         hex.length === 6 &&
         (parseInt(hex.slice(0, 2), 16) * 0.299 +
@@ -247,7 +247,7 @@ export function StitchCanvas({
         ctx.save();
         ctx.globalAlpha = dimmed ? 0.1 : 0.42;
         ctx.strokeStyle =
-          !darkMat && isWhiteThread ? "#94a3b8" : block.color_hex || "#1c1c1a";
+          !darkMat && isWhiteThread ? "#8b8b95" : block.color_hex || "#111113";
         ctx.lineWidth = Math.max(0.7, baseWidth * 0.72);
         traceStitchPath("underlay");
         ctx.stroke();
@@ -255,7 +255,7 @@ export function StitchCanvas({
       }
 
       if (!darkMat && isWhiteThread) {
-        ctx.strokeStyle = "#94a3b8";
+        ctx.strokeStyle = "#8b8b95";
         ctx.lineWidth = baseWidth + 1.0;
         traceStitchPath("cover");
         ctx.stroke();
@@ -264,7 +264,7 @@ export function StitchCanvas({
         ctx.stroke();
       }
 
-      ctx.strokeStyle = block.color_hex || "#1c1c1a";
+      ctx.strokeStyle = block.color_hex || "#111113";
       ctx.lineWidth = baseWidth;
       traceStitchPath("cover");
       ctx.stroke();
@@ -277,13 +277,13 @@ export function StitchCanvas({
 
       const last = pts[drawCount - 1];
       const [nx, ny] = toPx(last[0], last[1]);
-      needlePos = { x: nx, y: ny, color: block.color_hex || "#1d4ed8" };
+      needlePos = { x: nx, y: ny, color: block.color_hex || "#d94e2a" };
     }
 
     // Active needle crosshair while scrubbing or playing back.
     if (needlePos && stepLimit > 0 && stepLimit < totalCommands) {
       ctx.save();
-      ctx.strokeStyle = "#b91c1c";
+      ctx.strokeStyle = "#dc2626";
       ctx.lineWidth = 1.25;
       ctx.beginPath();
       ctx.arc(needlePos.x, needlePos.y, 6, 0, Math.PI * 2);

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import {
   ENVELOPE_PRESETS,
   FABRIC_PRESET_OPTIONS,
@@ -24,6 +24,14 @@ import type {
   TracerMode,
   UnitMode,
 } from "../types";
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ChevronDownIcon,
+  CloseIcon,
+  EyeIcon,
+  SearchIcon,
+} from "./Icons";
 import { LayerSwatchPicker } from "./LayerSwatchPicker";
 
 export interface NumericDrafts {
@@ -86,23 +94,7 @@ interface InspectorPanelProps {
   onMoveLayerOrder: (layerId: string, delta: -1 | 1) => void;
   onResetLayerEdits: () => void;
   onExportEmbroidery?: (fmt: EmbroideryFormat, url: string, fallbackName: string) => void;
-}
-
-function EyeIcon({ open }: { open: boolean }) {
-  return (
-    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <path
-        d="M1.5 8C2.9 5 5.3 3.5 8 3.5S13.1 5 14.5 8c-1.4 3-3.8 4.5-6.5 4.5S2.9 11 1.5 8Z"
-        stroke="currentColor"
-        strokeWidth="1.2"
-      />
-      {open ? (
-        <circle cx="8" cy="8" r="2" fill="currentColor" />
-      ) : (
-        <line x1="2.5" y1="13.5" x2="13.5" y2="2.5" stroke="currentColor" strokeWidth="1.2" />
-      )}
-    </svg>
-  );
+  layerFilterRef?: RefObject<HTMLInputElement>;
 }
 
 const MM_PER_IN = 25.4;
@@ -150,9 +142,11 @@ export function InspectorPanel(props: InspectorPanelProps) {
     onMoveLayerOrder,
     onResetLayerEdits,
     onExportEmbroidery,
+    layerFilterRef,
   } = props;
 
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
+  const [layerQuery, setLayerQuery] = useState("");
   const [swatchAnchor, setSwatchAnchor] = useState<{
     layerId: string;
     hex: string;
@@ -225,6 +219,15 @@ export function InspectorPanel(props: InspectorPanelProps) {
   const mmUnit = unit === "in" ? "mm*" : "mm";
 
   const layers = result?.layers ?? [];
+  const normalizedQuery = layerQuery.trim().toLowerCase();
+  const filteredLayers = normalizedQuery
+    ? layers.filter(
+        (l) =>
+          l.name.toLowerCase().includes(normalizedQuery) ||
+          l.color_hex.toLowerCase().includes(normalizedQuery) ||
+          (l.swatch_name ?? "").toLowerCase().includes(normalizedQuery)
+      )
+    : layers;
   const slivers = result?.slivers ?? [];
   const visibleSlivers = selectedLayerId
     ? slivers.filter((s) => s.layer_id === selectedLayerId)
@@ -353,11 +356,29 @@ export function InspectorPanel(props: InspectorPanelProps) {
               )}
             </div>
 
+            {(layers.length > 0 || scoreCount > 0) && (
+              <div className="layer-filter-wrap">
+                <SearchIcon className="layer-filter-icon" size={12} />
+                <input
+                  ref={layerFilterRef}
+                  type="search"
+                  className="search-input layer-filter-input"
+                  placeholder="Filter layers (/)"
+                  aria-label="Filter layers"
+                  value={layerQuery}
+                  onChange={(e) => setLayerQuery(e.target.value)}
+                />
+              </div>
+            )}
+
             {layers.length === 0 && scoreCount === 0 ? (
               <div className="insp-muted">No layers prepared yet.</div>
+            ) : filteredLayers.length === 0 && !(scoreCount > 0 && "score".includes(normalizedQuery)) ? (
+              <div className="insp-muted">No layers match "{layerQuery}".</div>
             ) : (
               <div className="layer-table">
-                {layers.map((layer, idx) => {
+                {filteredLayers.map((layer) => {
+                  const idx = layers.findIndex((l) => l.id === layer.id);
                   const selected = selectedLayerId === layer.id;
                   const isSolo = soloLayerId === layer.id;
                   const hidden = soloLayerId
@@ -444,7 +465,7 @@ export function InspectorPanel(props: InspectorPanelProps) {
                           aria-label={`Move ${layer.name} up`}
                           onClick={() => onMoveLayerOrder(layer.id, -1)}
                         >
-                          ↑
+                          <ArrowUpIcon size={11} />
                         </button>
                         <button
                           type="button"
@@ -454,7 +475,7 @@ export function InspectorPanel(props: InspectorPanelProps) {
                           aria-label={`Move ${layer.name} down`}
                           onClick={() => onMoveLayerOrder(layer.id, 1)}
                         >
-                          ↓
+                          <ArrowDownIcon size={11} />
                         </button>
                         <button
                           type="button"
@@ -464,7 +485,7 @@ export function InspectorPanel(props: InspectorPanelProps) {
                           aria-label={`Delete ${layer.name}`}
                           onClick={() => onExcludeLayer(layer.id)}
                         >
-                          ×
+                          <CloseIcon size={11} />
                         </button>
                       </div>
                     </div>
@@ -559,6 +580,7 @@ export function InspectorPanel(props: InspectorPanelProps) {
 
         {activeTab === "setup" && (
           <section className="insp-pane">
+            <div className="insp-subhead sec-title">01 / Cut &amp; Machine</div>
             <div className="setup-grid">
               <div className="setup-field full">
                 <span className="setup-label" title="Punch-through cuts non-overlapping holes for vinyl; Layered keeps full shapes stacked for laser or HTV.">
@@ -609,57 +631,66 @@ export function InspectorPanel(props: InspectorPanelProps) {
                     </button>
                   </span>
                 </span>
-                <select
-                  id="insp-envelope"
-                  className="setup-select"
-                  value={envelopeId}
-                  onChange={(e) => onEnvelopeChange(e.target.value)}
-                >
-                  <option value="">None</option>
-                  {ENVELOPE_PRESETS.map((env) => (
-                    <option key={env.id} value={env.id}>
-                      {env.label} ({fmtLen(env.width_mm)} x {fmtLen(env.height_mm)})
-                    </option>
-                  ))}
-                </select>
+                <div className="select-wrap">
+                  <select
+                    id="insp-envelope"
+                    className="custom-select cl-select"
+                    value={envelopeId}
+                    onChange={(e) => onEnvelopeChange(e.target.value)}
+                  >
+                    <option value="">None</option>
+                    {ENVELOPE_PRESETS.map((env) => (
+                      <option key={env.id} value={env.id}>
+                        {env.label} ({fmtLen(env.width_mm)} x {fmtLen(env.height_mm)})
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDownIcon />
+                </div>
               </label>
 
               <label className="setup-field" htmlFor="insp-palette">
                 <span className="setup-label" title="Snap artwork colors to nearest physical vinyl or thread swatch using CIEDE2000">
                   Palette
                 </span>
-                <select
-                  id="insp-palette"
-                  className="setup-select"
-                  value={options.palette ?? ""}
-                  onChange={(e) =>
-                    onOptionChange("palette", e.target.value ? e.target.value : null)
-                  }
-                >
-                  {PALETTE_OPTIONS.map((p) => (
-                    <option key={p.value || "none"} value={p.value}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
+                <div className="select-wrap">
+                  <select
+                    id="insp-palette"
+                    className="custom-select cl-select"
+                    value={options.palette ?? ""}
+                    onChange={(e) =>
+                      onOptionChange("palette", e.target.value ? e.target.value : null)
+                    }
+                  >
+                    {PALETTE_OPTIONS.map((p) => (
+                      <option key={p.value || "none"} value={p.value}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDownIcon />
+                </div>
               </label>
 
               <label className="setup-field" htmlFor="insp-tracer">
                 <span className="setup-label" title="Raster-to-vector engine: Classic CPU for flat logos, Centerline for line art, Neural for complex art on CUDA">
                   Tracer
                 </span>
-                <select
-                  id="insp-tracer"
-                  className="setup-select"
-                  value={tracer}
-                  onChange={(e) => onTracerChange(e.target.value as TracerMode)}
-                >
-                  {TRACER_OPTIONS.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
+                <div className="select-wrap">
+                  <select
+                    id="insp-tracer"
+                    className="custom-select cl-select"
+                    value={tracer}
+                    onChange={(e) => onTracerChange(e.target.value as TracerMode)}
+                  >
+                    {TRACER_OPTIONS.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDownIcon />
+                </div>
               </label>
 
               <label className="setup-field" htmlFor="insp-colors">
@@ -857,7 +888,7 @@ export function InspectorPanel(props: InspectorPanelProps) {
             </div>
 
             <div className="sub-section">
-              <div className="insp-subhead">Sheet Tiling (Step &amp; Repeat)</div>
+              <div className="insp-subhead sec-title">02 / Sheet Tiling (Step &amp; Repeat)</div>
               <div className="setup-grid">
                 <label className="setup-field" htmlFor="insp-copies">
                   <span className="setup-label" title="Number of tiled copies to repeat across the sheet (1 to 100)">
@@ -927,6 +958,7 @@ export function InspectorPanel(props: InspectorPanelProps) {
 
         {activeTab === "embroidery" && (
           <section className="insp-pane">
+            <div className="insp-subhead sec-title">01 / Fabric &amp; Stitch Mode</div>
             <div className="setup-grid">
               <label className="setup-field full" htmlFor="emb-fabric-preset">
                 <span
@@ -935,23 +967,26 @@ export function InspectorPanel(props: InspectorPanelProps) {
                 >
                   Fabric preset
                 </span>
-                <select
-                  id="emb-fabric-preset"
-                  className="setup-select"
-                  value={embOptions.fabric_preset}
-                  onChange={(e) =>
-                    onEmbOptionChange(
-                      "fabric_preset",
-                      e.target.value as FabricPresetId
-                    )
-                  }
-                >
-                  {FABRIC_PRESET_OPTIONS.map((opt) => (
-                    <option key={opt.value || "custom"} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                <div className="select-wrap">
+                  <select
+                    id="emb-fabric-preset"
+                    className="custom-select cl-select"
+                    value={embOptions.fabric_preset}
+                    onChange={(e) =>
+                      onEmbOptionChange(
+                        "fabric_preset",
+                        e.target.value as FabricPresetId
+                      )
+                    }
+                  >
+                    {FABRIC_PRESET_OPTIONS.map((opt) => (
+                      <option key={opt.value || "custom"} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDownIcon />
+                </div>
               </label>
 
               <div className="setup-field full">
@@ -1029,20 +1064,23 @@ export function InspectorPanel(props: InspectorPanelProps) {
                 <span className="setup-label" title="Keep original layer hex colors or snap to DMC / Madeira thread charts">
                   Thread palette
                 </span>
-                <select
-                  id="emb-pal"
-                  className="setup-select"
-                  value={embOptions.palette}
-                  onChange={(e) =>
-                    onEmbOptionChange("palette", e.target.value as ThreadPaletteMode)
-                  }
-                >
-                  {THREAD_PALETTE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                <div className="select-wrap">
+                  <select
+                    id="emb-pal"
+                    className="custom-select cl-select"
+                    value={embOptions.palette}
+                    onChange={(e) =>
+                      onEmbOptionChange("palette", e.target.value as ThreadPaletteMode)
+                    }
+                  >
+                    {THREAD_PALETTE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDownIcon />
+                </div>
               </label>
 
               <label className="setup-field" htmlFor="emb-row">
@@ -1215,8 +1253,8 @@ export function InspectorPanel(props: InspectorPanelProps) {
             {layers.length > 0 && (
               <div className="sub-section">
                 <div className="emb-subhead-bar">
-                  <div className="insp-subhead" style={{ marginBottom: 0 }}>
-                    Layer Overrides
+                  <div className="insp-subhead sec-title" style={{ marginBottom: 0 }}>
+                    02 / Layer Overrides
                   </div>
                   {Object.keys(embOptions.layer_stitch_modes).length > 0 && (
                     <button
@@ -1243,27 +1281,30 @@ export function InspectorPanel(props: InspectorPanelProps) {
                         >
                           {layer.swatch_name || layer.id}
                         </span>
-                        <select
-                          className="setup-select emb-layer-mode-select"
-                          aria-label={`Stitch mode override for ${layer.name}`}
-                          value={current}
-                          onChange={(e) => {
-                            const val = e.target.value as "" | LayerStitchMode;
-                            const next = { ...embOptions.layer_stitch_modes };
-                            if (val === "") {
-                              delete next[layer.id];
-                            } else {
-                              next[layer.id] = val;
-                            }
-                            onEmbOptionChange("layer_stitch_modes", next);
-                          }}
-                        >
-                          {LAYER_STITCH_OPTIONS.map((opt) => (
-                            <option key={opt.value || "default"} value={opt.value}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="select-wrap">
+                          <select
+                            className="custom-select cl-select emb-layer-mode-select"
+                            aria-label={`Stitch mode override for ${layer.name}`}
+                            value={current}
+                            onChange={(e) => {
+                              const val = e.target.value as "" | LayerStitchMode;
+                              const next = { ...embOptions.layer_stitch_modes };
+                              if (val === "") {
+                                delete next[layer.id];
+                              } else {
+                                next[layer.id] = val;
+                              }
+                              onEmbOptionChange("layer_stitch_modes", next);
+                            }}
+                          >
+                            {LAYER_STITCH_OPTIONS.map((opt) => (
+                              <option key={opt.value || "default"} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDownIcon />
+                        </div>
                       </div>
                     );
                   })}
@@ -1284,7 +1325,7 @@ export function InspectorPanel(props: InspectorPanelProps) {
 
             {embroidery && (
               <div className="sub-section">
-                <div className="insp-subhead">Sew-out Stats</div>
+                <div className="insp-subhead sec-title">03 / Sew-out Telemetry</div>
                 <div className="emb-summary-grid">
                   <div className="emb-summary-item">
                     <span>Stitches</span>
@@ -1365,8 +1406,8 @@ export function InspectorPanel(props: InspectorPanelProps) {
                 )}
                 {onExportEmbroidery && result && (
                   <div className="emb-dl-section">
-                    <div className="insp-subhead" style={{ marginTop: 8 }}>
-                      Machine Files
+                    <div className="insp-subhead sec-title" style={{ marginTop: 10 }}>
+                      04 / Machine Files
                     </div>
                     <div className="emb-dl-grid">
                       {(
@@ -1405,6 +1446,7 @@ export function InspectorPanel(props: InspectorPanelProps) {
 
         {activeTab === "issues" && (
           <section className="insp-pane">
+            <div className="insp-subhead sec-title">01 / Preflight Checks</div>
             <div className="insp-pane-bar">
               <span className="insp-count">
                 {selectedLayerId && slivers.length !== visibleSlivers.length
@@ -1503,7 +1545,7 @@ export function InspectorPanel(props: InspectorPanelProps) {
 
             {san && (
               <div className="sub-section">
-                <div className="insp-subhead">Sanitizer &amp; Fit</div>
+                <div className="insp-subhead sec-title">02 / Sanitizer &amp; Fit</div>
                 <div className="sanitizer-line">
                   dup {san.duplicate_ids_fixed ?? 0} · clip{" "}
                   {clipApplied > 0 ? `${clipApplied} applied` : san.clip_paths_removed ?? 0} ·

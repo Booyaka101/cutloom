@@ -6,6 +6,7 @@ import {
   type WheelEvent,
 } from "react";
 import type { EmbroideryPreview, PrepResponse, SliverWarning } from "../types";
+import { LaserIcon, StitchIcon, VinylIcon } from "./Icons";
 import { MillimeterRuler } from "./RulerCanvas";
 import { StitchCanvas } from "./StitchCanvas";
 
@@ -601,49 +602,49 @@ export function ViewportPanel({
           y1={y1}
           x2={x2}
           y2={y1}
-          stroke="#1d4ed8"
+          stroke="var(--accent)"
           strokeWidth={strokeW * 0.55}
           strokeDasharray={`${strokeW * 1.5} ${strokeW * 1.2}`}
-          opacity={0.55}
+          opacity={0.65}
         />
         <line
           x1={x2}
           y1={y1}
           x2={x2}
           y2={y2}
-          stroke="#1d4ed8"
+          stroke="var(--accent)"
           strokeWidth={strokeW * 0.55}
           strokeDasharray={`${strokeW * 1.5} ${strokeW * 1.2}`}
-          opacity={0.55}
+          opacity={0.65}
         />
         <line
           x1={x1}
           y1={y1}
           x2={x2}
           y2={y2}
-          stroke="#1d4ed8"
+          stroke="var(--accent)"
           strokeWidth={strokeW * 1.1}
         />
-        <circle cx={x1} cy={y1} r={strokeW * 1.5} fill="#1d4ed8" />
-        <circle cx={x2} cy={y2} r={strokeW * 1.5} fill="#1d4ed8" />
+        <circle cx={x1} cy={y1} r={strokeW * 1.5} fill="var(--accent)" />
+        <circle cx={x2} cy={y2} r={strokeW * 1.5} fill="var(--accent)" />
         <rect
           x={pillX}
           y={pillY}
           width={pillW}
           height={pillH}
           rx={strokeW * 0.8}
-          fill="#f6f6f3"
-          stroke="#1d4ed8"
+          fill="var(--surface)"
+          stroke="var(--accent)"
           strokeWidth={strokeW * 0.6}
         />
         <text
           x={pillX + pillW / 2}
           y={pillY + pillH * 0.7}
           textAnchor="middle"
-          fill="#1d4ed8"
+          fill="var(--accent-ink)"
           fontSize={fontSize}
           fontWeight="700"
-          fontFamily="ui-monospace, Consolas, monospace"
+          fontFamily="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
         >
           {labelText}
         </text>
@@ -749,15 +750,15 @@ export function ViewportPanel({
               );
               return (
                 <g>
-                  <line x1={0} x2={widthMm} y1={cy} y2={cy} stroke="#b91c1c" strokeWidth={strokeW * 0.35} strokeDasharray={`${strokeW} ${strokeW}`} opacity={0.55} />
-                  <line x1={cx} x2={cx} y1={0} y2={heightMm} stroke="#b91c1c" strokeWidth={strokeW * 0.35} strokeDasharray={`${strokeW} ${strokeW}`} opacity={0.55} />
+                  <line x1={0} x2={widthMm} y1={cy} y2={cy} stroke="var(--crimson)" strokeWidth={strokeW * 0.35} strokeDasharray={`${strokeW} ${strokeW}`} opacity={0.6} />
+                  <line x1={cx} x2={cx} y1={0} y2={heightMm} stroke="var(--crimson)" strokeWidth={strokeW * 0.35} strokeDasharray={`${strokeW} ${strokeW}`} opacity={0.6} />
                   <rect
                     x={minx - pad}
                     y={miny - pad}
                     width={Math.max(maxx - minx + pad * 2, strokeW * 2)}
                     height={Math.max(maxy - miny + pad * 2, strokeW * 2)}
-                    fill="rgba(185, 28, 28, 0.16)"
-                    stroke="#b91c1c"
+                    fill="var(--crimson-soft)"
+                    stroke="var(--crimson)"
                     strokeWidth={strokeW * 0.9}
                   />
                   <rect
@@ -767,18 +768,18 @@ export function ViewportPanel({
                     height={pillH}
                     rx={strokeW * 0.45}
                     ry={strokeW * 0.45}
-                    fill="#f6f6f3"
-                    stroke="#dc2626"
+                    fill="var(--surface)"
+                    stroke="var(--crimson)"
                     strokeWidth={strokeW * 0.45}
                   />
                   <text
                     x={pillX + pillW / 2}
                     y={pillY + pillH * 0.7}
                     textAnchor="middle"
-                    fill="#b91c1c"
+                    fill="var(--crimson-ink)"
                     fontSize={fontSize}
                     fontWeight="700"
-                    fontFamily="ui-monospace, Consolas, monospace"
+                    fontFamily="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
                   >
                     {labelText}
                   </text>
@@ -1020,25 +1021,26 @@ export function ViewportPanel({
   const dimStr = `${fmtDim(widthMm, unit)} x ${fmtDim(heightMm, unit)} ${unit}`;
 
   const renderOnboarding = () => (
-    <div className="onboard-card">
+    <div className="onboard-card card">
       <div className="onboard-head">
-        <div className="empty-mat-title">
+        <span className="onboard-eyebrow">01 / Local CAD/CAM &amp; Embroidery Studio</span>
+        <h1 className="empty-mat-title">
           Drop SVG, PNG, JPG, WebP, BMP, or TIFF onto the cutting mat
-        </div>
+        </h1>
         <div className="empty-mat-sub">
-          Local CAD/CAM preparation for vinyl cutters, lasers, and embroidery machines.
+          Sanitize vectors, prepare 2D cut paths with kerf and sliver checks, and digitize multi-brand embroidery stitches locally with zero cloud upload.
         </div>
         <div className="empty-mat-actions">
           <button
             type="button"
-            className="tb-btn tb-btn-outlined"
+            className="bar-btn"
             onClick={onOpenPicker}
           >
             Open file...
           </button>
           <button
             type="button"
-            className="tb-btn tb-btn-primary"
+            className="bar-btn bar-btn-primary"
             onClick={onLoadSample}
           >
             Load sample badge
@@ -1054,7 +1056,8 @@ export function ViewportPanel({
             onStartWorkflow ? onStartWorkflow("cricut-vinyl") : onLoadSample()
           }
         >
-          <span className="onboard-wf-title">Vinyl Decal / HTV</span>
+          <span className="onboard-wf-icon" aria-hidden="true"><VinylIcon size={15} /></span>
+          <span className="onboard-wf-title">Vinyl decal / HTV</span>
           <span className="onboard-wf-sub">Cricut &amp; Silhouette · Punch-through</span>
         </button>
         <button
@@ -1064,7 +1067,8 @@ export function ViewportPanel({
             onStartWorkflow ? onStartWorkflow("lightburn-laser") : onLoadSample()
           }
         >
-          <span className="onboard-wf-title">Laser Cut &amp; Score</span>
+          <span className="onboard-wf-icon" aria-hidden="true"><LaserIcon size={15} /></span>
+          <span className="onboard-wf-title">Laser cut &amp; score</span>
           <span className="onboard-wf-sub">LightBurn DXF · Kerf &amp; centerline</span>
         </button>
         <button
@@ -1074,14 +1078,15 @@ export function ViewportPanel({
             onStartWorkflow ? onStartWorkflow("brother-embroidery") : onLoadSample()
           }
         >
-          <span className="onboard-wf-title">Machine Embroidery</span>
-          <span className="onboard-wf-sub">Auto-Satin · PES/DST/JEF/VP3/EXP/XXX</span>
+          <span className="onboard-wf-icon" aria-hidden="true"><StitchIcon size={15} /></span>
+          <span className="onboard-wf-title">Machine embroidery</span>
+          <span className="onboard-wf-sub">Auto-satin · PES/DST/JEF/VP3/EXP/XXX</span>
         </button>
       </div>
 
       {demos.length > 0 && (
         <div className="onboard-demos-wrap">
-          <div className="onboard-demos-label">Sample projects</div>
+          <div className="sec-title">02 / Sample projects</div>
           <div className="onboard-demos">
             {demos.slice(0, 4).map((demo) => (
               <button
@@ -1108,6 +1113,21 @@ export function ViewportPanel({
           </div>
         </div>
       )}
+
+      <div className="onboard-specs" aria-label="Workbench specifications">
+        <div className="onboard-spec-cell">
+          <span className="onboard-spec-k">Loopback only</span>
+          <span className="onboard-spec-v">127.0.0.1 · zero upload</span>
+        </div>
+        <div className="onboard-spec-cell">
+          <span className="onboard-spec-k">Formats</span>
+          <span className="onboard-spec-v">SVG · DXF R2010 · 6 stitch</span>
+        </div>
+        <div className="onboard-spec-cell">
+          <span className="onboard-spec-k">Attribution</span>
+          <span className="onboard-spec-v">Christo Bosch / Booyaka101</span>
+        </div>
+      </div>
     </div>
   );
 
@@ -1272,7 +1292,7 @@ export function ViewportPanel({
                 ? result.diff_error
                 : "Compares the current SVG against a raster reference for SSIM / MSE without re-uploading."}
             </div>
-            <span className="tb-btn tb-btn-outlined">Choose reference image...</span>
+            <span className="bar-btn">Choose reference image...</span>
           </div>
         );
       }
@@ -1457,7 +1477,7 @@ export function ViewportPanel({
 
       <div
         ref={vpRef}
-        className={`mat-viewport ${panning ? "panning" : ""} ${
+        className={`mat-viewport stage-dots ${panning ? "panning" : ""} ${
           isMeasureActive && view !== "layers" ? "measure-cursor" : ""
         } ${draggingFile ? "dragging-file" : ""}`}
         onWheel={handleWheel}

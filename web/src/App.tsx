@@ -11,6 +11,18 @@ import {
   runDemo,
 } from "./api";
 import { ExportMenu } from "./components/ExportMenu";
+import {
+  BrandMark,
+  CheckIcon,
+  ChevronDownIcon,
+  CloseIcon,
+  FlipXIcon,
+  MoonIcon,
+  RedoIcon,
+  RotateCwIcon,
+  SunIcon,
+  UndoIcon,
+} from "./components/Icons";
 import { InspectorPanel, type NumericDrafts } from "./components/InspectorPanel";
 import { ViewportPanel } from "./components/ViewportPanel";
 import {
@@ -114,6 +126,22 @@ const VIEW_TABS: { id: CanvasView; label: string; key: string }[] = [
   { id: "stitch", label: "Stitch Sim", key: "6" },
 ];
 
+type ThemeMode = "light" | "dark";
+
+const THEME_LS_KEY = "booyaka:theme";
+
+function readInitialTheme(): ThemeMode {
+  try {
+    const saved = window.localStorage.getItem(THEME_LS_KEY);
+    if (saved === "dark" || saved === "light") return saved;
+  } catch {
+    // ignore storage errors
+  }
+  const attr = document.documentElement.dataset.theme;
+  if (attr === "dark" || attr === "light") return attr;
+  return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
 interface HistorySnapshot {
   options: CutOptions;
   tracer: TracerMode;
@@ -130,6 +158,7 @@ export default function App() {
   const sampleWrapRef = useRef<HTMLDivElement | null>(null);
   const sampleBtnRef = useRef<HTMLButtonElement | null>(null);
   const sampleMenuRef = useRef<HTMLDivElement | null>(null);
+  const layerFilterRef = useRef<HTMLInputElement | null>(null);
   const objectUrlRef = useRef<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const inFlightKeyRef = useRef<string | null>(null);
@@ -141,6 +170,9 @@ export default function App() {
   const [palettes, setPalettes] = useState<Record<string, PaletteCatalogEntry>>({});
   const [sampleOpen, setSampleOpen] = useState(false);
   const [samplePos, setSamplePos] = useState({ top: 38, left: 0 });
+  const [theme, setTheme] = useState<ThemeMode>(() => readInitialTheme());
+  const [envOpen, setEnvOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   const [activePresetId, setActivePresetId] = useState<string>(initialPreset.id);
   const [options, setOptions] = useState<CutOptions>({ ...initialPreset.options });
@@ -206,6 +238,62 @@ export default function App() {
   useEffect(() => {
     savePrefs({ unit, autoPreview, activePresetId, envelopeId, showEnvelope });
   }, [unit, autoPreview, activePresetId, envelopeId, showEnvelope]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      const frames = document.querySelectorAll("iframe");
+      frames.forEach((frame) => {
+        frame.contentWindow?.postMessage(
+          { type: "booyaka:theme", theme },
+          window.location.origin
+        );
+      });
+    } catch {
+      // ignore cross-frame errors
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("embed") === "1") {
+      document.documentElement.dataset.embed = "1";
+    }
+    const onMessage = (ev: MessageEvent) => {
+      if (ev.origin !== window.location.origin) return;
+      const data = ev.data as { type?: string; theme?: string } | null;
+      if (data?.type === "booyaka:theme" && (data.theme === "dark" || data.theme === "light")) {
+        setTheme(data.theme);
+      }
+    };
+    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
+    const onMedia = (ev: MediaQueryListEvent) => {
+      try {
+        const saved = window.localStorage.getItem(THEME_LS_KEY);
+        if (saved === "dark" || saved === "light") return;
+      } catch {
+        // ignore storage errors
+      }
+      setTheme(ev.matches ? "dark" : "light");
+    };
+    window.addEventListener("message", onMessage);
+    mq?.addEventListener("change", onMedia);
+    return () => {
+      window.removeEventListener("message", onMessage);
+      mq?.removeEventListener("change", onMedia);
+    };
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next: ThemeMode = prev === "dark" ? "light" : "dark";
+      try {
+        window.localStorage.setItem(THEME_LS_KEY, next);
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     fetchHealth().then(setHealth).catch(() => setHealth(null));
@@ -549,6 +637,8 @@ export default function App() {
 
       if (e.key === "Escape") {
         setSampleOpen(false);
+        setEnvOpen(false);
+        setShortcutsOpen(false);
         setSelectedLayerId(null);
         setSoloLayerId(null);
         setHoveredSliver(null);
@@ -559,7 +649,17 @@ export default function App() {
 
       const k = e.key;
       const c = e.code;
-      if (k === "1" || c === "Digit1") setView("original");
+      if (k === "/") {
+        e.preventDefault();
+        setInspectorTab("layers");
+        requestAnimationFrame(() => {
+          layerFilterRef.current?.focus();
+          layerFilterRef.current?.select();
+        });
+      } else if (k === "?") {
+        e.preventDefault();
+        setShortcutsOpen((v) => !v);
+      } else if (k === "1" || c === "Digit1") setView("original");
       else if (k === "2" || c === "Digit2") setView("cut");
       else if (k === "3" || c === "Digit3") setView("split");
       else if (k === "4" || c === "Digit4") setView("diff");
@@ -1146,12 +1246,87 @@ export default function App() {
     ? "Apply pending changes before exporting"
     : "Load a file to export";
 
+  const runtimeLabel =
+    health?.status === "ok"
+      ? health.cuda_available
+        ? "CUDA READY"
+        : result?.tracer === "centerline"
+        ? "CPU CENTERLINE"
+        : result?.tracer === "classic"
+        ? "CPU TRACE"
+        : "CPU READY"
+      : "OFFLINE";
+
+  const runtimeTone = health?.status === "ok" ? "telem-ok" : "telem-err";
+
   return (
     <div className="app-frame">
-      <header className="toolbar">
+      <header className="topbar cl-topbar" data-hide-embed>
+        <div className="topbar-left">
+          <BrandMark />
+          <span className="brand-name">cutloom</span>
+          <span className="brand-sep" aria-hidden="true">/</span>
+          <span className="brand-sub">STUDIO</span>
+          <span className="brand-ver">v0.5.0</span>
+        </div>
+
+        <nav className="topbar-tabs" role="tablist" aria-label="Canvas views">
+          {VIEW_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={view === tab.id}
+              title={`${tab.label} (${tab.key})`}
+              className={`mode-tab ${view === tab.id ? "active" : ""}`}
+              onClick={() => {
+                setView(tab.id);
+                if (tab.id === "stitch") setInspectorTab("embroidery");
+              }}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="topbar-right">
+          <button
+            type="button"
+            className="telemetry-btn"
+            aria-expanded={envOpen}
+            title="Open environment diagnostics"
+            onClick={() => setEnvOpen(true)}
+          >
+            <span className={`telem-seg ${runtimeTone}`}>
+              <span className="telem-dot" />
+              {runtimeLabel}
+            </span>
+            <span className="telem-seg cl-telem-local">LOCAL</span>
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Keyboard shortcuts"
+            aria-expanded={shortcutsOpen}
+            title="Keyboard shortcuts (?)"
+            onClick={() => setShortcutsOpen((v) => !v)}
+          >
+            ?
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label={theme === "dark" ? "Switch to Pure Paper light theme" : "Switch to Crisp Obsidian dark theme"}
+            title={theme === "dark" ? "Switch to Pure Paper (light)" : "Switch to Crisp Obsidian (dark)"}
+            onClick={toggleTheme}
+          >
+            {theme === "dark" ? <SunIcon size={14} /> : <MoonIcon size={14} />}
+          </button>
+        </div>
+      </header>
+
+      <div className="cl-commandbar" role="toolbar" aria-label="Project and transform controls">
         <div className="tb-group">
-          <span className="wordmark">CutLoom</span>
-          <div className="tb-sep" />
           <input
             ref={fileInputRef}
             className="hidden-input"
@@ -1165,7 +1340,7 @@ export default function App() {
           />
           <button
             type="button"
-            className="tb-btn tb-btn-outlined tb-btn-compact"
+            className="bar-btn cl-btn-compact"
             onClick={() => fileInputRef.current?.click()}
           >
             Open
@@ -1175,71 +1350,59 @@ export default function App() {
             <button
               ref={sampleBtnRef}
               type="button"
-              className="tb-btn tb-btn-compact"
+              className="bar-btn cl-btn-compact"
               aria-haspopup="menu"
               aria-expanded={sampleOpen}
               onClick={toggleSampleMenu}
             >
-              Sample ▾
+              <span>Sample</span>
+              <ChevronDownIcon className="btn-chevron" size={11} />
             </button>
           </div>
 
-          <select
-            className="tb-select"
-            aria-label="Machine preset"
-            value={activePresetId}
-            onChange={(e) => applyPreset(e.target.value)}
-          >
-            {MACHINE_PRESETS.map((preset) => (
-              <option key={preset.id} value={preset.id}>
-                {preset.label}
-              </option>
-            ))}
-            {activePresetId === "custom" && <option value="custom">Custom</option>}
-          </select>
+          <div className="select-wrap cl-preset-wrap">
+            <select
+              className="custom-select cl-select cl-preset-select"
+              aria-label="Machine preset"
+              value={activePresetId}
+              onChange={(e) => applyPreset(e.target.value)}
+            >
+              {MACHINE_PRESETS.map((preset) => (
+                <option key={preset.id} value={preset.id}>
+                  {preset.label}
+                </option>
+              ))}
+              {activePresetId === "custom" && <option value="custom">Custom</option>}
+            </select>
+            <ChevronDownIcon />
+          </div>
 
           <div className="tb-sep" />
           <button
             type="button"
-            className="tb-btn tb-btn-compact"
+            className="icon-btn cl-icon-sm"
             disabled={past.length === 0}
             title="Undo (Ctrl+Z)"
             aria-label="Undo"
             onClick={handleUndo}
           >
-            ↶
+            <UndoIcon size={13} />
           </button>
           <button
             type="button"
-            className="tb-btn tb-btn-compact"
+            className="icon-btn cl-icon-sm"
             disabled={future.length === 0}
             title="Redo (Ctrl+Shift+Z)"
             aria-label="Redo"
             onClick={handleRedo}
           >
-            ↷
+            <RedoIcon size={13} />
           </button>
-        </div>
-
-        <div className="tb-group">
-          <div className="seg-tabs" role="tablist" aria-label="Canvas views">
-            {VIEW_TABS.map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={view === tab.id}
-                title={`${tab.label} (${tab.key})`}
-                className={`seg-tab ${view === tab.id ? "active" : ""}`}
-                onClick={() => {
-                  setView(tab.id);
-                  if (tab.id === "stitch") setInspectorTab("embroidery");
-                }}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+          {sourceLabel && (
+            <span className="cl-source-chip mono" title={sourceLabel}>
+              {sourceLabel}
+            </span>
+          )}
         </div>
 
         <div className="tb-group">
@@ -1270,7 +1433,7 @@ export default function App() {
               }}
             />
           </label>
-          <span className="tb-x">×</span>
+          <span className="tb-x">x</span>
           <label
             className="tb-field"
             htmlFor="tb-height"
@@ -1302,48 +1465,56 @@ export default function App() {
 
           <button
             type="button"
-            className={`tb-btn tb-btn-compact ${
-              options.mirror_x ? "tb-btn-active-flag" : "tb-btn-outlined"
+            className={`bar-btn cl-btn-compact ${
+              options.mirror_x ? "is-active" : ""
             }`}
             title="Mirror horizontally (HTV iron-on vinyl)"
+            aria-label="Mirror horizontally"
             aria-pressed={options.mirror_x}
             onClick={() => updateOption("mirror_x", !options.mirror_x)}
           >
-            ⇆
+            <FlipXIcon size={13} />
           </button>
           <button
             type="button"
-            className={`tb-btn tb-btn-compact ${
-              options.rotate_deg !== 0 ? "tb-btn-active-flag" : "tb-btn-outlined"
+            className={`bar-btn cl-btn-compact mono ${
+              options.rotate_deg !== 0 ? "is-active" : ""
             }`}
-            title={`Rotate 90° clockwise (currently ${options.rotate_deg}°)`}
+            title={`Rotate 90 degrees clockwise (currently ${options.rotate_deg} deg)`}
             onClick={handleRotate90}
           >
-            {options.rotate_deg === 0 ? "90°" : `${options.rotate_deg}°`}
+            <RotateCwIcon size={12} />
+            <span>{options.rotate_deg === 0 ? "90°" : `${options.rotate_deg}°`}</span>
           </button>
 
           <label
-            className="tb-auto-toggle"
+            className="cl-auto-switch"
             title="Automatically re-run fast CPU edits after 450ms (disabled for Neural mode)"
           >
-            <input
-              type="checkbox"
-              checked={autoPreview}
-              onChange={(e) => setAutoPreview(e.target.checked)}
-            />
+            <span className="sw-control sw-compact">
+              <input
+                type="checkbox"
+                className="sw-input"
+                checked={autoPreview}
+                onChange={(e) => setAutoPreview(e.target.checked)}
+              />
+              <span className="sw-track" aria-hidden="true">
+                <span className="sw-thumb" />
+              </span>
+            </span>
             <span>Auto</span>
           </label>
 
           <button
             type="button"
-            className={`tb-btn tb-btn-compact ${
-              isDirty || sessionExpired ? "tb-btn-dirty" : "tb-btn-outlined"
+            className={`bar-btn cl-btn-compact ${
+              isDirty || sessionExpired ? "bar-btn-primary" : ""
             }`}
             disabled={!hasSource || busy}
             title="Apply cut setup (Ctrl+Enter)"
             onClick={() => void runPipeline(options)}
           >
-            {busy ? "..." : sessionExpired ? "Rebuild" : "Apply"}
+            {busy ? "Running..." : sessionExpired ? "Rebuild" : "Apply"}
           </button>
 
           <div className="tb-sep" />
@@ -1356,7 +1527,7 @@ export default function App() {
             onExport={handleSafeDownload}
           />
         </div>
-      </header>
+      </div>
 
       <main className="workspace">
         <ViewportPanel
@@ -1463,22 +1634,68 @@ export default function App() {
           onMoveLayerOrder={handleMoveLayerOrder}
           onResetLayerEdits={handleResetLayerEdits}
           onExportEmbroidery={handleSafeDownload}
+          layerFilterRef={layerFilterRef}
         />
       </main>
 
       <footer className="statusbar">
         <div className="status-left">
-          <span>{statusText}</span>
+          {result ? (
+            <div className="cl-ledger">
+              <span className="cl-ledger-seg">
+                <span className="cl-ledger-k">DIM</span>
+                <span className="cl-ledger-v">
+                  {fmtUnit(result.width_mm, unit)}×{fmtUnit(result.height_mm, unit)} {unit}
+                </span>
+              </span>
+              <span className="cl-ledger-seg">
+                <span className="cl-ledger-k">LAYERS</span>
+                <span className="cl-ledger-v">{result.layers.length}</span>
+              </span>
+              <span className="cl-ledger-seg">
+                <span className="cl-ledger-k">NODES</span>
+                <span className="cl-ledger-v">{nodeLabel.replace(" nodes", "")}</span>
+              </span>
+              <span className="cl-ledger-seg">
+                <span className="cl-ledger-k">OVERLAP</span>
+                <span className={`cl-ledger-v ${result.overlap_area_mm2 > 0 ? "metric-ochre" : "metric-ok"}`}>
+                  {unit === "in"
+                    ? `${(result.overlap_area_mm2 / 645.16).toFixed(4)} in2`
+                    : `${result.overlap_area_mm2.toFixed(3)} mm2`}
+                </span>
+              </span>
+              <span className="cl-ledger-seg">
+                <span className="cl-ledger-k">SLIVERS</span>
+                <span className={`cl-ledger-v ${result.sliver_count > 0 ? "metric-warn" : "metric-ok"}`}>
+                  {result.sliver_count}
+                </span>
+              </span>
+              {result.score_path_count ? (
+                <span className="cl-ledger-seg">
+                  <span className="cl-ledger-k">SCORE</span>
+                  <span className="cl-ledger-v metric-info">{result.score_path_count}</span>
+                </span>
+              ) : null}
+              {result.copies && result.copies > 1 ? (
+                <span className="cl-ledger-seg">
+                  <span className="cl-ledger-k">COPIES</span>
+                  <span className="cl-ledger-v">{result.copies}</span>
+                </span>
+              ) : null}
+            </div>
+          ) : (
+            <span>{statusText}</span>
+          )}
           {busy && progressText ? (
-            <span>  ·  {progressText}</span>
+            <span className="cl-status-state">  ·  {progressText}</span>
           ) : error ? (
-            <span className="status-err">  ·  Error</span>
+            <span className="status-err cl-status-state">  ·  Error</span>
           ) : sessionExpired ? (
-            <span className="status-err">  ·  Session expired</span>
+            <span className="status-err cl-status-state">  ·  Session expired</span>
           ) : isDirty ? (
-            <span className="status-stale">  ·  Unapplied changes</span>
+            <span className="status-stale cl-status-state">  ·  Unapplied changes</span>
           ) : result ? (
-            <span>  ·  Ready</span>
+            <span className="cl-status-state metric-ok">  ·  Ready</span>
           ) : null}
         </div>
         <div className="status-right">
@@ -1487,19 +1704,85 @@ export default function App() {
               X {fmtUnit(cursorMm.x, unit)} · Y {fmtUnit(cursorMm.y, unit)} {unit}
             </span>
           )}
-          <span>
-            {health?.status === "ok"
-              ? health.cuda_available
-                ? "CUDA"
-                : result?.tracer === "centerline"
-                ? "CPU centerline"
-                : result?.tracer === "classic"
-                ? "CPU trace"
-                : "CPU"
-              : "Offline"}
-          </span>
+          <span>Booyaka101 · 100% local</span>
         </div>
       </footer>
+
+      {envOpen && (
+        <div
+          className="drawer-scrim"
+          onClick={() => setEnvOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+      <aside
+        className={`slide-drawer ${envOpen ? "open" : ""}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label="Environment diagnostics"
+        aria-hidden={!envOpen}
+      >
+        <div className="drawer-head">
+          <h2>Environment diagnostics</h2>
+          <div className="drawer-actions">
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Close environment drawer"
+              onClick={() => setEnvOpen(false)}
+            >
+              <CloseIcon size={12} />
+            </button>
+          </div>
+        </div>
+        <div className="drawer-summary">
+          <div className="drawer-stat">
+            <span className="drawer-stat-k">Backend</span>
+            <span className="drawer-stat-v">{runtimeLabel}</span>
+          </div>
+          <div className="drawer-stat">
+            <span className="drawer-stat-k">Network</span>
+            <span className="drawer-stat-v">127.0.0.1 local</span>
+          </div>
+        </div>
+        <div className="drawer-body">
+          <pre className="code-pre">{`CutLoom v0.5.0 (Booyaka v3 Workbench)
+Author: Christo Bosch / Booyaka101
+Status: ${health?.status ?? "offline"}
+CUDA available: ${health?.cuda_available ? "yes" : "no"}
+Classic CPU trace: ${health?.classic_tracer ? "yes" : "no"}
+Centerline trace: ${health?.centerline_tracer ? "yes" : "no"}
+Embroidery engine: ${health?.embroidery ? "yes" : "no"}
+Active source: ${sourceLabel || "none"}
+Active preset: ${activePreset?.label ?? "Custom"}
+Theme key: localStorage["booyaka:theme"] (${theme})`}</pre>
+        </div>
+      </aside>
+
+      {shortcutsOpen && (
+        <div className="shortcuts-popover" role="dialog" aria-label="Keyboard shortcuts">
+          <h2>
+            <span>Shortcuts</span>
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label="Close shortcuts"
+              onClick={() => setShortcutsOpen(false)}
+            >
+              <CloseIcon size={11} />
+            </button>
+          </h2>
+          <div className="shortcut-row"><span>Apply cut setup</span><kbd>Ctrl+Enter</kbd></div>
+          <div className="shortcut-row"><span>Filter layers</span><kbd>/</kbd></div>
+          <div className="shortcut-row"><span>Switch canvas view</span><kbd>1 - 6</kbd></div>
+          <div className="shortcut-row"><span>Toggle measure caliper</span><kbd>M</kbd></div>
+          <div className="shortcut-row"><span>Fit canvas to viewport</span><kbd>F</kbd></div>
+          <div className="shortcut-row"><span>Zoom in / out</span><kbd>+ / -</kbd></div>
+          <div className="shortcut-row"><span>Undo / Redo</span><kbd>Ctrl+Z</kbd></div>
+          <div className="shortcut-row"><span>Toggle shortcuts</span><kbd>?</kbd></div>
+          <div className="shortcut-row"><span>Close drawers &amp; menus</span><kbd>Esc</kbd></div>
+        </div>
+      )}
 
       {sampleOpen && (
         <div
@@ -1522,7 +1805,11 @@ export default function App() {
                   <span className="sample-menu-title">Demo Badge</span>
                   <span className="sample-menu-sub">Built-in SVG (dup grad + sliver)</span>
                 </span>
-                {builtInActive && <span className="sample-menu-check">✓</span>}
+                {builtInActive && (
+                  <span className="sample-menu-check" aria-hidden="true">
+                    <CheckIcon size={12} />
+                  </span>
+                )}
               </button>
             );
           })()}
@@ -1551,7 +1838,11 @@ export default function App() {
                   <span className="sample-menu-title">{demo.title}</span>
                   <span className="sample-menu-sub">{demo.filename}</span>
                 </span>
-                {isActive && <span className="sample-menu-check">✓</span>}
+                {isActive && (
+                  <span className="sample-menu-check" aria-hidden="true">
+                    <CheckIcon size={12} />
+                  </span>
+                )}
               </button>
             );
           })}
