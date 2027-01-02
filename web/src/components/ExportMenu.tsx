@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { EmbroideryFormat, EmbroideryPreview, PrepResponse } from "../types";
+import { ChevronDownIcon } from "./Icons";
 
 export type ExportFormat = "svg" | "dxf" | EmbroideryFormat | "zip" | "report";
 
@@ -78,7 +79,7 @@ export function ExportMenu({
     const rect = btnRef.current?.getBoundingClientRect();
     if (rect) {
       setPos({
-        top: Math.round(rect.bottom + 3),
+        top: Math.round(rect.bottom + 4),
         right: Math.max(8, Math.round(window.innerWidth - rect.right)),
       });
     }
@@ -124,7 +125,7 @@ export function ExportMenu({
     <div ref={wrapRef} className="export-split">
       <button
         type="button"
-        className={`tb-btn tb-btn-primary export-main ${disabled ? "is-disabled" : ""}`}
+        className="bar-btn bar-btn-primary export-main"
         disabled={disabled || (primaryFormat === "pes" && embDisabled)}
         title={disabled ? disabledReason : PRIMARY_LABELS[primaryFormat]}
         onClick={() => trigger(primaryFormat)}
@@ -134,7 +135,7 @@ export function ExportMenu({
       <button
         ref={btnRef}
         type="button"
-        className={`tb-btn tb-btn-primary export-caret ${disabled ? "is-disabled" : ""}`}
+        className="bar-btn bar-btn-primary export-caret"
         disabled={disabled}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -142,7 +143,7 @@ export function ExportMenu({
         title={disabled ? disabledReason : "All export formats"}
         onClick={toggleMenu}
       >
-        ▾
+        <ChevronDownIcon className="btn-chevron" size={12} />
       </button>
 
       {open && (

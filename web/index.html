@@ -4,8 +4,28 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>CutLoom</title>
+    <script>
+      (function () {
+        try {
+          var saved = window.localStorage.getItem("booyaka:theme");
+          if (saved === "dark" || saved === "light") {
+            document.documentElement.dataset.theme = saved;
+          } else if (
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches
+          ) {
+            document.documentElement.dataset.theme = "dark";
+          } else {
+            document.documentElement.dataset.theme = "light";
+          }
+          if (new URLSearchParams(window.location.search).get("embed") === "1") {
+            document.documentElement.dataset.embed = "1";
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body style="background:#dfdfd8;color:#1c1c1a;margin:0">
+  <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

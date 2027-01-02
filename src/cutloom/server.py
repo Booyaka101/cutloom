@@ -30,6 +30,7 @@ from fastapi.staticfiles import StaticFiles
 from lxml import etree
 from PIL import Image, UnidentifiedImageError
 
+from cutloom import __version__
 from cutloom.cam import exporters as exporters_mod
 from cutloom.cam.cutprep import CutLayer, CutPrepResult, SliverWarning, prepare_cut
 from cutloom.cam.exporters import export_cricut_svg, export_lightburn_dxf, preflight_report
@@ -1417,35 +1418,68 @@ def _fallback_html() -> str:
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>CutLoom</title>
   <style>
+    :root {
+      color-scheme: light;
+      --bg: #f8f8f9;
+      --surface: #ffffff;
+      --surface-subtle: #f1f1f3;
+      --border: rgba(15, 15, 20, 0.08);
+      --border-strong: rgba(15, 15, 20, 0.16);
+      --ink: #111113;
+      --ink-2: #52525b;
+      --accent: #d94e2a;
+      --shadow-sm: 0 1px 2px rgba(15, 15, 20, 0.05);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        color-scheme: dark;
+        --bg: #0c0c0d;
+        --surface: #131315;
+        --surface-subtle: #1f1f23;
+        --border: rgba(255, 255, 255, 0.08);
+        --border-strong: rgba(255, 255, 255, 0.15);
+        --ink: #f4f4f6;
+        --ink-2: #a1a1aa;
+        --accent: #f06a43;
+        --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+      }
+    }
     body {
       margin: 0;
       min-height: 100vh;
       display: grid;
       place-items: center;
-      background: #dfdfd8;
-      color: #1c1c1a;
-      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      font: 13.5px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
     main {
       max-width: 520px;
       padding: 28px;
-      border: 1px solid #c6c6be;
-      border-radius: 2px;
-      background: #f6f6f3;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      background: var(--surface);
+      box-shadow: var(--shadow-sm);
     }
-    h1 { margin: 0 0 8px; font-size: 1.25rem; }
+    h1 { margin: 0 0 8px; font-size: 1.25rem; letter-spacing: -0.02em; }
+    p { margin: 8px 0; color: var(--ink-2); }
     code {
       display: inline-block;
       padding: 1px 6px;
-      background: #ecece8;
-      border: 1px solid #c6c6be;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: var(--ink);
     }
-    a { color: #1d4ed8; }
+    a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    a:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
   <main>
-    <h1>CutLoom API Online</h1>
+    <h1>CutLoom API online</h1>
     <p>The frontend bundle (<code>web/dist</code>) has not been built yet.</p>
     <p>Build it with: <code>cd web && npm install && npm run build</code></p>
     <p>API health check: <a href="/api/health">/api/health</a></p>
@@ -1558,7 +1592,7 @@ def create_app(
     dist_dir = (web_dist_dir or _DEFAULT_WEB_DIST).resolve()
     demos_path = (demo_dir or _DEFAULT_DEMO_DIR).resolve()
     store = _JobStore()
-    application = FastAPI(title="CutLoom API", version="0.5.0")
+    application = FastAPI(title="CutLoom API", version=__version__)
     application.state.job_store = store
 
     @application.get("/api/health")

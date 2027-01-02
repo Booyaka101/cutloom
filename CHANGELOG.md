@@ -2,6 +2,19 @@
 
 All notable changes to CutLoom are documented in this file.
 
+## 0.6.0 - Booyaka v3 Design System & Workbench Polish (Beta)
+
+### Added
+- **Booyaka v3 theme system**: added `web/src/tokens.css` (Pure Paper light and Crisp Obsidian dark palettes with Signal Terracotta accent) and rebuilt `web/src/styles.css` with zero external CDN dependencies. Supports `localStorage["booyaka:theme"]`, `prefers-color-scheme` sync, and `?embed=1` mode.
+- **Inline SVG icon set**: added `web/src/components/Icons.tsx` replacing Unicode glyphs across the topbar, command bar, inspector, sample menu, and onboarding cards.
+- **Workbench navigation and diagnostics**: added a 46px instrument topbar, `/` layer filter input, `?` keyboard shortcuts popover, inline status metric ledger, and slide-over environment diagnostics drawer.
+
+### Changed
+- **Fallback API page and demo assets**: updated `src/cutloom/server.py` `_fallback_html()` to use matching v3 light/dark CSS variables, wired FastAPI `version` to `cutloom.__version__`, and refreshed legacy colors in `SAMPLE_DEMO_SVG`, `LayerSwatchPicker.tsx`, `RulerCanvas.tsx`, `StitchCanvas.tsx`, `ViewportPanel.tsx`, and `InspectorPanel.tsx`.
+
+### Fixed
+- **Dark-mode contrast and drawer accessibility**: switched `.sliver-act-btn:hover:not(:disabled)` text color to `var(--on-accent)` for readable contrast on dark-mode `--crimson`, removed closed `.slide-drawer` contents from tab order and pointer hit-testing, and restored `in²`/`mm²` superscripts in the status ledger.
+
 ## 0.5.0 - Per-Layer Stitch Overrides, Fabric Presets & Parity Fixes (Beta)
 
 ### Added

@@ -92,16 +92,16 @@ export function MillimeterRuler({
                 x2={t.pos}
                 y1={t.isMajor ? 6 : 15}
                 y2={22}
-                stroke={t.isMajor ? "#5c5c56" : "#a3a39a"}
+                stroke={t.isMajor ? "var(--ink-2)" : "var(--border-strong)"}
                 strokeWidth="1"
               />
               {t.isMajor && (
                 <text
                   x={t.pos + 3}
                   y={12}
-                  fill="#5c5c56"
+                  fill="var(--ink-3)"
                   fontSize="9"
-                  fontFamily="ui-monospace, Consolas, monospace"
+                  fontFamily="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
                 >
                   {fmtLabel(t.val, unit)}
                 </text>
@@ -123,16 +123,16 @@ export function MillimeterRuler({
               x2={22}
               y1={t.pos}
               y2={t.pos}
-              stroke={t.isMajor ? "#5c5c56" : "#a3a39a"}
+              stroke={t.isMajor ? "var(--ink-2)" : "var(--border-strong)"}
               strokeWidth="1"
             />
             {t.isMajor && (
               <text
                 x={11}
                 y={t.pos - 3}
-                fill="#5c5c56"
+                fill="var(--ink-3)"
                 fontSize="9"
-                fontFamily="ui-monospace, Consolas, monospace"
+                fontFamily="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
                 transform={`rotate(-90 11 ${t.pos - 3})`}
                 textAnchor="end"
               >

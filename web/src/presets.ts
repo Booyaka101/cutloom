@@ -305,19 +305,19 @@ export const SAMPLE_DEMO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="2
       <circle cx="100" cy="100" r="92" />
     </clipPath>
     <linearGradient id="badgeGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#1d4ed8" />
+      <stop offset="0%" stop-color="#0369a1" />
       <stop offset="100%" stop-color="#0f766e" />
     </linearGradient>
     <linearGradient id="badgeGrad" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" stop-color="#0284c7" />
-      <stop offset="100%" stop-color="#1e3a8a" />
+      <stop offset="100%" stop-color="#0c4a6e" />
     </linearGradient>
   </defs>
   <g clip-path="url(#badgeClip)">
     <circle cx="100" cy="100" r="82" fill="url(#badgeGrad)" />
     <circle cx="100" cy="100" r="68" fill="none" stroke="#f59e0b" stroke-width="6" />
     <polygon points="100,28 118,74 168,78 130,110 142,158 100,132 58,158 70,110 32,78 82,74" fill="#dc2626" />
-    <circle cx="100" cy="100" r="22" fill="#f8fafc" />
-    <rect x="172" y="102" width="2.2" height="2.2" fill="#16a34a" />
+    <circle cx="100" cy="100" r="22" fill="#f4f4f6" />
+    <rect x="172" y="102" width="2.2" height="2.2" fill="#15803d" />
   </g>
 </svg>`;
