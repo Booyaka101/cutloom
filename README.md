@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="https://github.com/Booyaka101/cutloom/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Booyaka101/cutloom/ci.yml?branch=main&style=flat-square&labelColor=181816&color=1f6f4a"></a>
-  <img alt="Status" src="https://img.shields.io/badge/beta-v0.5.0-c24d2c?style=flat-square&labelColor=181816">
+  <img alt="Status" src="https://img.shields.io/badge/beta-v0.6.0-c24d2c?style=flat-square&labelColor=181816">
   <a href="https://cutloom.fly.dev"><img alt="Live Demo" src="https://img.shields.io/badge/demo-cutloom.fly.dev-5c5a54?style=flat-square&labelColor=181816"></a>
   <a href="./LICENSE"><img alt="License" src="https://img.shields.io/badge/license-AGPL--3.0-5c5a54?style=flat-square&labelColor=181816"></a>
 </p>
@@ -125,7 +125,7 @@ No command line required:
 </picture>
 
 > [!WARNING]
-> **Beta 0.5.0 validation status.** Exports are automatically checked with strict round-trip open-source readers (`xml.etree.ElementTree`, `resvg-py`, `ezdxf`, and `pyembroidery`), but have **not yet** been tested inside proprietary Cricut Design Space, Silhouette Studio, LightBurn desktop apps, or on physical embroidery machines. If an import behaves unexpectedly, please file a report with the broken-SVG issue template (`broken_svg.yml`) including the input file and machine/app version.
+> **Beta 0.6.0 validation status.** Exports are automatically checked with strict round-trip open-source readers (`xml.etree.ElementTree`, `resvg-py`, `ezdxf`, and `pyembroidery`), but have **not yet** been tested inside proprietary Cricut Design Space, Silhouette Studio, LightBurn desktop apps, or on physical embroidery machines. If an import behaves unexpectedly, please file a report with the broken-SVG issue template (`broken_svg.yml`) including the input file and machine/app version.
 
 ## Reference and Deep Dives
 

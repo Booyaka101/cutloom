@@ -1267,7 +1267,7 @@ export default function App() {
           <span className="brand-name">cutloom</span>
           <span className="brand-sep" aria-hidden="true">/</span>
           <span className="brand-sub">STUDIO</span>
-          <span className="brand-ver">v0.5.0</span>
+          <span className="brand-ver">v0.6.0</span>
         </div>
 
         <nav className="topbar-tabs" role="tablist" aria-label="Canvas views">
@@ -1747,7 +1747,7 @@ export default function App() {
           </div>
         </div>
         <div className="drawer-body">
-          <pre className="code-pre">{`CutLoom v0.5.0 (Booyaka v3 Workbench)
+          <pre className="code-pre">{`CutLoom v0.6.0 (Booyaka v3 Workbench)
 Author: Christo Bosch / Booyaka101
 Status: ${health?.status ?? "offline"}
 CUDA available: ${health?.cuda_available ? "yes" : "no"}

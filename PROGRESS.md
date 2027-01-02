@@ -1,8 +1,8 @@
 # CutLoom Progress
 
-## Current State: v0.5.0 (Verified)
+## Current State: v0.6.0 (Verified)
 
-CutLoom v0.5.0 adds per-layer stitch mode overrides (`auto`, `tatami`, `satin`, `run`, `bean`), one-click fabric stabilization presets (`light_cotton`, `patch_twill`, `stretchy_knit`, `cap`), and fixes four cross-layer CLI/server/web parity bugs from v0.4.0 while keeping full backwards compatibility with existing auto-satin, tatami, running, and CAM workflows.
+CutLoom v0.6.0 upgrades the web workbench and FastAPI fallback page to the Booyaka Design System v3 (Pure Paper light and Crisp Obsidian dark with Signal Terracotta accent), adding inline SVG icons, theme persistence, `/` layer filtering, `?` shortcuts popover, and environment diagnostics drawer while preserving all v0.5.0 CAM and embroidery features.
 
 ## Verified Working
 
